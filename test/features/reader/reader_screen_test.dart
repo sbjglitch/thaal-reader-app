@@ -14,6 +14,8 @@ import 'package:thaal/app/theme/reading_page_colors.dart';
 import 'package:thaal/core/errors/app_errors.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
+import 'package:thaal/domain/entities/pdf_page_region.dart';
+import 'package:thaal/domain/entities/pdf_page_text.dart';
 import 'package:thaal/domain/entities/reader_preferences.dart';
 import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/features/bookmarks/application/bookmarks.dart';
@@ -24,6 +26,7 @@ import 'package:thaal/features/reader/presentation/page_color_filter.dart';
 import 'package:thaal/features/reader/presentation/page_turn_gestures.dart';
 import 'package:thaal/features/reader/presentation/page_turn_transition.dart';
 import 'package:thaal/features/reader/presentation/pdf_page_filter.dart';
+import 'package:thaal/features/reader/presentation/pdf_text_selection_layer.dart';
 import 'package:thaal/features/reader/presentation/reader_screen.dart';
 import 'package:thaal/features/reader/presentation/reader_scrubber.dart';
 import 'package:thaal/features/reader/presentation/reader_search_sheet.dart';
@@ -54,6 +57,14 @@ class _StaticController extends ReaderController {
   @override
   Stream<ReaderNotice> get notices => noticeController.stream;
   final calls = <String>[];
+
+  @override
+  void pdfTextAction(
+    int pageIndex,
+    ReaderTextAction action,
+    String text, {
+    String? sentence,
+  }) => calls.add('pdf-text:$pageIndex:${action.name}:$text:$sentence');
 
   @override
   ReaderState build() => _state;
@@ -114,8 +125,18 @@ class _FakeCovers implements BookCoverService {
   bool pagesFail = false;
   bool openFails = false;
 
+  /// Whether this platform can draw PDF pages (not on iOS yet).
+  bool pdfPages = true;
+
+  /// Whether the pages' text can be selected; what a selection finds, and
+  /// the sentence found around it; the selections asked for.
+  bool text = false;
+  PdfTextSelection? selection;
+  String? sentence;
+  final selections = <(int, PdfPagePoint, PdfPagePoint)>[];
+
   @override
-  bool get canUsePdfPages => true;
+  bool get canUsePdfPages => pdfPages;
 
   @override
   Future<PdfReadingPages> openReadingPages(
@@ -158,6 +179,28 @@ class _FakePages implements PdfReadingPages {
     final drawn = covers.drawn;
     return drawn == null ? Completer<File>().future : Future.value(drawn);
   }
+
+  @override
+  Future<PdfPageRegion> drawnRegion(int pageIndex) async => PdfPageRegion.whole;
+
+  @override
+  bool get supportsText => covers.text;
+
+  @override
+  Future<PdfTextSelection?> selectText(
+    int pageIndex,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  ) async {
+    covers.selections.add((pageIndex, start, stop));
+    return covers.selection;
+  }
+
+  @override
+  Future<String?> sentenceAround(
+    int pageIndex,
+    PdfTextSelection selection,
+  ) async => covers.sentence;
 
   @override
   Future<void> close() async => covers.closed++;
@@ -1034,12 +1077,12 @@ void main() {
     });
 
     testWidgets('a swipe turns the page under a picture of it', (tester) async {
-      // The engine's own page, as without cropping.
+      // The engine's own page, where the app cannot draw pages.
       await pump(
         tester,
         pdf(),
         showControls: false,
-        preferences: {'reader.pdf.cropMargins': false},
+        setUpCovers: (covers) => covers.pdfPages = false,
       );
       await tester.drag(
         find.byKey(const Key('engine-view')),
@@ -1336,18 +1379,18 @@ void main() {
       );
       await tester.pump();
       expect(covers.opened, ['book-1']);
-      // Pages 3 to 7, 0-based 2 to 6, without the current one.
-      expect(covers.pagesAsked.toSet(), {2, 3, 5, 6});
+      // Pages 3 to 7, 0-based 2 to 6: the current one is shown drawn.
+      expect(covers.pagesAsked.toSet(), {2, 3, 4, 5, 6});
     });
 
-    testWidgets('PDF pages are not drawn until the overview opens', (
+    testWidgets('scrolling PDF pages are not drawn until the overview opens', (
       tester,
     ) async {
       await pump(
         tester,
         pdfAt(5),
         showControls: false,
-        preferences: {'reader.pdf.cropMargins': false},
+        preferences: {'reader.pdf.layout': PageLayout.scroll.name},
       );
       expect(covers.opened, isEmpty);
     });
@@ -1366,15 +1409,16 @@ void main() {
       await tester.pump();
       expect(covers.opened, ['book-1']);
       expect(covers.crops, [false]);
-      // Pages 6, 7, 5 and 8 (0-based 5, 6, 4, 7), as sharp as the screen.
-      expect(covers.pagesAsked, [5, 6, 4, 7]);
+      // Page 5 is shown drawn as it opens; then pages 6, 7 and 8 (0-based
+      // 4, 5, 6, 7), as sharp as the screen.
+      expect(covers.pagesAsked, [4, 5, 6, 7]);
       expect(covers.widths.single, greaterThanOrEqualTo(900));
 
       // The next turn asks only for the one not drawn yet: page 9.
       controller!.report(pdfAt(7));
       await tester.pump();
       await tester.pump();
-      expect(covers.pagesAsked, [5, 6, 4, 7, 8]);
+      expect(covers.pagesAsked, [4, 5, 6, 7, 8]);
     });
 
     group('with margins cropped', () {
@@ -1466,6 +1510,52 @@ void main() {
         expect(cropped(), findsOneWidget);
         expect(engine(), findsOneWidget);
         expect(engineHidden(tester), isTrue);
+      });
+
+      testWidgets('page text is selectable only where it can be read', (
+        tester,
+      ) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        // Before Android 15: no selection at all.
+        expect(find.byType(PdfTextSelectionLayer), findsNothing);
+      });
+
+      testWidgets('a long press selects text; its menu reaches the reader', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          pdfAt(5),
+          showControls: false,
+          setUpCovers: (covers) => covers
+            ..text = true
+            ..selection = const PdfTextSelection(
+              text: 'word',
+              boxes: [PdfPageRegion(0.4, 0.4, 0.6, 0.45)],
+            )
+            ..sentence = 'A word here.',
+        );
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        expect(find.byType(PdfTextSelectionLayer), findsOneWidget);
+
+        await tester.longPressAt(tester.getCenter(cropped()));
+        await tester.pumpAndSettle();
+        // Page 6 is index 5.
+        expect(covers.selections.single.$1, 5);
+        await tester.tap(find.text('Look up'));
+        await tester.pumpAndSettle();
+        expect(controller!.calls, ['pdf-text:5:lookUp:word:A word here.']);
+
+        await tester.longPressAt(tester.getCenter(cropped()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save quote'));
+        await tester.pumpAndSettle();
+        expect(controller!.calls.last, 'pdf-text:5:quote:word:null');
       });
 
       testWidgets('a tap in the middle shows and hides the controls', (
@@ -1576,14 +1666,11 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(covers.closed, 1);
-        expect(cropped(), findsNothing);
-        expect(engineHidden(tester), isFalse);
-
-        // Drawn again, whole, for the next turn.
-        controller!.report(pdfAt(7));
-        await tester.pump();
-        await tester.pump();
+        // Drawn again, whole, and still shown over the engine's view.
         expect(covers.crops, [true, false]);
+        await showDrawn(tester);
+        expect(cropped(), findsOneWidget);
+        expect(engineHidden(tester), isTrue);
       });
 
       testWidgets('scrolling PDFs are not cropped', (tester) async {

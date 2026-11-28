@@ -99,10 +99,11 @@ class PdfPageSessions(private val mainHandler: Handler) {
             "selectText" -> {
                 val id = call.argument<Int>("session")
                 val page = call.argument<Int>("page")
+                // No start: from the beginning of the page's text.
                 val start = call.argument<List<Double>>("start")
                 val stop = call.argument<List<Double>>("stop")
-                if (id == null || page == null || start == null || stop == null ||
-                    !isPoint(start) || !isPoint(stop)
+                if (id == null || page == null || stop == null ||
+                    (start != null && !isPoint(start)) || !isPoint(stop)
                 ) {
                     return badArguments(result)
                 }
@@ -171,7 +172,7 @@ class PdfPageSessions(private val mainHandler: Handler) {
     private fun selectText(
         session: Session,
         index: Int,
-        start: List<Double>,
+        start: List<Double>?,
         stop: List<Double>,
     ): Map<String, Any>? {
         val renderer = session.renderer
@@ -181,7 +182,10 @@ class PdfPageSessions(private val mainHandler: Handler) {
                 SelectionBoundary(
                     Point((point[0] * page.width).toInt(), (point[1] * page.height).toInt()),
                 )
-            val selection = page.selectContent(boundary(start), boundary(stop))
+            val selection = page.selectContent(
+                if (start == null) SelectionBoundary(0) else boundary(start),
+                boundary(stop),
+            )
             val contents = selection?.selectedTextContents.orEmpty()
             if (contents.isEmpty()) return@use null
             mapOf(

@@ -1230,11 +1230,20 @@ would need the internet permission).
     pages, fast enough to use; page text has no positions, and drags
     must start and end on words. Chosen over bundling a PDF engine: no
     size or licence cost; Android 14 and older go without.
--   [ ] Phase 6: PDF selection with the same actions; hidden where
-    unsupported (Android 14 and older, pages without text). To settle
-    first: where the vocabulary sentence comes from (the selection's
-    character position in the page text) and what a PDF quote's place
-    stores.
+-   [x] Phase 6: PDF selection with Look up, Save quote and Copy (no
+    highlights or notes), on the app's drawn page in the Pages layout;
+    with Crop margins off the app now draws the whole page too, so the
+    engine's page is never shown there. Hidden on Android 14 and older
+    and in the Scroll layout; a long press on a page without text does
+    nothing. Settled: Android gives no character positions, so the
+    vocabulary sentence comes from selecting from the page's start to
+    the word (99% exact on the phone's PDFs, within 5 letters otherwise;
+    READER_ENGINE_SPECIFICATION.md §11.7); quotes and words store the
+    page's locator. Checked on the emulator: a long press selects a
+    whole word, a drag extends by whole words across lines, Save quote
+    and the saved word land at page 1392, and the word's sentence is its
+    own line out of 30 alike. No text in the logs. Phone: checked by the user
+    (release build); no errors in its logs.
 
 ## 12. Milestone 8 --- iOS completion and release
 

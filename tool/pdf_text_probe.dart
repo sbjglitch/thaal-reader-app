@@ -136,7 +136,13 @@ Future<bool> _probePage(int book, PdfDrawingSession session, int page) async {
     return false;
   }
   if (boxes.isEmpty) {
-    await _probeSelectionOnly(book, session, page, textLine);
+    await _probeSelectionOnly(
+      book,
+      session,
+      page,
+      textLine,
+      runs.map((run) => run.text).join(),
+    );
     return true;
   }
 
@@ -270,6 +276,7 @@ Future<void> _probeSelectionOnly(
   PdfDrawingSession session,
   int page,
   String textLine,
+  String pageText,
 ) async {
   final watch = Stopwatch()..start();
   final all = await session.selectText(
@@ -284,6 +291,21 @@ Future<void> _probeSelectionOnly(
   var hitChars = 0;
   var slowest = 0;
   String? firstWord;
+  // Selecting from the page's start to the point under the word: the start
+  // of the page text, ending on a letter of the word (ends_only: the start
+  // of the page text, but not on the word).
+  var prefixMatches = 0;
+  var prefixEndsOnly = 0;
+  var prefixWrong = 0;
+  var prefixNone = 0;
+  var prefixSlowest = 0;
+  // For ends_only: how many characters lie between that letter and the
+  // nearest copy of the word in the page text.
+  var near1 = 0;
+  var near5 = 0;
+  var near40 = 0;
+  var nearFar = 0;
+  var nearMissing = 0;
   for (var row = 1; row < 20; row++) {
     for (final x in const [0.3, 0.5, 0.7]) {
       final point = PdfPagePoint(x, row / 20);
@@ -296,6 +318,53 @@ Future<void> _probeSelectionOnly(
       hits++;
       hitChars += word.text.length;
       firstWord ??= word.text;
+      watch.reset();
+      // Aimed at the middle of the word's first box, not the touch point,
+      // which may lie between lines.
+      final aim = switch (word.boxes.firstOrNull) {
+        final box? => PdfPagePoint(
+          (box.left + box.right) / 2,
+          (box.top + box.bottom) / 2,
+        ),
+        null => point,
+      };
+      final prefix = await session.selectText(page, null, aim);
+      if (watch.elapsedMilliseconds > prefixSlowest) {
+        prefixSlowest = watch.elapsedMilliseconds;
+      }
+      if (prefix == null) {
+        prefixNone++;
+      } else if (pageText.startsWith(prefix.text) &&
+          _wordCovers(pageText, word.text, prefix.text.length - 1)) {
+        prefixMatches++;
+      } else if (pageText.startsWith(prefix.text)) {
+        prefixEndsOnly++;
+        final gap = _nearestGap(pageText, word.text, prefix.text.length - 1);
+        if (gap == null) {
+          nearMissing++;
+        } else if (gap <= 1) {
+          near1++;
+        } else if (gap <= 5) {
+          near5++;
+        } else if (gap <= 40) {
+          near40++;
+        } else {
+          nearFar++;
+        }
+      } else {
+        prefixWrong++;
+        if (_draw && prefixWrong == 1) {
+          String ends(String text) =>
+              text.substring((text.length - 50).clamp(0, text.length));
+          _log(
+            'book=$book page=$page prefix_len=${prefix.text.length} '
+            'page_len=${pageText.length} word="${word.text}" '
+            'prefix_start="${prefix.text.substring(0, prefix.text.length.clamp(0, 50))}" '
+            'prefix_end="${ends(prefix.text)}" '
+            'page_start="${pageText.substring(0, pageText.length.clamp(0, 50))}"',
+          );
+        }
+      }
       if (word.text.trim().contains(RegExp(r'\s'))) hitsWithSpace++;
       if (word.boxes.any(
         (box) =>
@@ -314,9 +383,37 @@ Future<void> _probeSelectionOnly(
     'word_hits=$hits/57 hits_under_finger=$hitsUnder '
     'hits_with_space=$hitsWithSpace avg_word_chars='
     '${hits == 0 ? 0 : (hitChars / hits).toStringAsFixed(1)} '
-    'slowest_word_ms=$slowest',
+    'slowest_word_ms=$slowest prefix_matches=$prefixMatches '
+    'prefix_ends_only=$prefixEndsOnly prefix_wrong=$prefixWrong '
+    'prefix_none=$prefixNone prefix_slowest_ms=$prefixSlowest '
+    'gap1=$near1 gap5=$near5 gap40=$near40 gap_far=$nearFar '
+    'word_not_in_page=$nearMissing',
   );
   if (_draw) {
     _log('book=$book page=$page first_word="${firstWord ?? ''}"');
   }
+}
+
+/// Whether [word] appears in [text] covering character [at].
+bool _wordCovers(String text, String word, int at) {
+  if (word.isEmpty || at < 0) return false;
+  final from = (at - word.length + 1).clamp(0, text.length);
+  final found = text.indexOf(word, from);
+  return found >= 0 && found <= at;
+}
+
+/// Characters between [at] and the nearest copy of [word] in [text]; null
+/// when [word] is not in [text].
+int? _nearestGap(String text, String word, int at) {
+  int? best;
+  for (
+    var found = text.indexOf(word);
+    found >= 0;
+    found = text.indexOf(word, found + 1)
+  ) {
+    final end = found + word.length - 1;
+    final gap = at < found ? found - at : (at > end ? at - end : 0);
+    if (best == null || gap < best) best = gap;
+  }
+  return best;
 }

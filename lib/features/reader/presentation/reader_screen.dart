@@ -13,12 +13,15 @@ import '../../../app/theme/app_color_tokens.dart';
 import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/reading_page_colors.dart';
+import '../../../core/errors/app_errors.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/sheet_messenger.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../domain/entities/locator_envelope.dart';
+import '../../../domain/entities/pdf_page_region.dart';
+import '../../../domain/entities/pdf_page_text.dart';
 import '../../../domain/entities/reader_preferences.dart';
 import '../../../services/library/book_cover_service.dart';
 import '../../../services/library/pdf_reading_pages.dart';
@@ -35,6 +38,7 @@ import 'page_color_filter.dart';
 import 'page_turn_gestures.dart';
 import 'page_turn_transition.dart';
 import 'pdf_page_filter.dart';
+import 'pdf_text_selection_layer.dart';
 import 'reader_scrubber.dart';
 import 'reader_search_sheet.dart';
 import 'reader_settings_sheet.dart';
@@ -99,6 +103,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   /// could not be opened for drawing): the engine's own page shows then.
   final _pdfFailed = <int>{};
   bool _pdfUnavailable = false;
+
+  /// The part of the PDF page each drawn page shows, and whether their text
+  /// can be selected (Android 15 and later).
+  final _pdfRegions = <int, PdfPageRegion>{};
+  bool _pdfText = false;
 
   /// Where the page being turned away from was.
   LocatorEnvelope? _turnFrom;
@@ -325,10 +334,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         ? Theme.of(context)
         : AppTheme.readingChrome(page: page.background, text: page.foreground);
 
-    final cropping = _cropsMargins(state);
-    // Cropped pages are needed from the start; uncropped ones only for
-    // turns and the overview.
-    if (cropping) {
+    final drawnPage = _showsDrawnPdfPage(state);
+    // A page shown as the app's drawing is needed from the start; in the
+    // scrolling layout, drawn pages are only for turns and the overview.
+    if (drawnPage) {
       _openPdfPages(state);
     } else if (_pdfCropped) {
       _closePdfPages();
@@ -369,7 +378,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           overview: overview,
                           filter: filter,
                           colors: colors,
-                          cropping: cropping,
+                          drawnPage: drawnPage,
                           verticalMargins: isEpub
                               ? preferences.verticalMargins
                               : 0,
@@ -476,7 +485,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     required bool overview,
     required ColorFilter filter,
     required _OverviewColors colors,
-    required bool cropping,
+    required bool drawnPage,
     required double verticalMargins,
     required PageTurnStyle pageTurn,
     required void Function(bool forward) turn,
@@ -486,7 +495,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     // app; the engine never pans between them.
     return PageTurnGestures(
       // Zoomed in, one finger moves the page instead.
-      enabled: paginated && !overview && !_zoomedIn(state, cropping),
+      enabled: paginated && !overview && !_zoomedIn(state, drawnPage),
       // The engine's own tap strips: 30% of the width, at least 80
       // points, for EPUB (Readium's DirectionalNavigationAdapter); the
       // plugin's 70-point strips for PDF, so a tap there does not also
@@ -494,10 +503,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       edgeWidth: isEpub
           ? (width) => math.min(math.max(80, width * 0.3), width / 2)
           : (_) => 70,
-      // EPUB text is selected with a long press, so only drags that start
-      // straight away turn the page. PDF has no selection.
-      claimWindow: isEpub ? const Duration(milliseconds: 250) : null,
-      selecting: isEpub ? _selecting : null,
+      // Text is selected with a long press, so only drags that start
+      // straight away turn the page: EPUB, and drawn PDF pages whose text
+      // can be read.
+      claimWindow: isEpub || (drawnPage && _pdfText)
+          ? const Duration(milliseconds: 250)
+          : null,
+      selecting: isEpub || (drawnPage && _pdfText) ? _selecting : null,
       onTurn: (forward) {
         _controlsVisible.value = false;
         turn(forward);
@@ -518,9 +530,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           style: pageTurn,
           card: (offset) => _card(state, offset, isEpub, filter, colors),
           // A filtered live page is drawn through a layer, which the zoom
-          // would reallocate on every frame. A cropped page is a card
+          // would reallocate on every frame. A drawn page is a card
           // already.
-          zoomWithCard: filter != PdfPageFilter.none && !cropping,
+          zoomWithCard: filter != PdfPageFilter.none && !drawnPage,
           centrePreview: overview && scrubbing != null
               ? _preview(state, scrubbing, isEpub, filter, colors)
               : null,
@@ -544,7 +556,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           child: live!,
         ),
         child: _withCroppedPage(
-          cropping ? _croppedPage(state, filter, colors, overview) : null,
+          drawnPage ? _croppedPage(state, filter, colors, overview) : null,
           // The engine has no top and bottom margins: the space is left
           // around its view and shows the Scaffold's page colour. Not
           // animated, since every size change reflows the book.
@@ -562,10 +574,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
-  /// Whether the cropped page shown is zoomed in.
-  bool _zoomedIn(ReaderOpen state, bool cropping) {
+  /// Whether the drawn page shown is zoomed in.
+  bool _zoomedIn(ReaderOpen state, bool drawnPage) {
     final page = state.position?.pageNumber;
-    return cropping && page != null && _zoomedPage == page - 1;
+    return drawnPage && page != null && _zoomedPage == page - 1;
   }
 
   /// The engine's [live] view, hidden under [cropped] when given. The tree
@@ -579,8 +591,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     ],
   );
 
-  /// Whether the PDF's pages are shown cropped to their print: drawn by
-  /// the app over the engine's view, which has no crop of its own.
+  /// Whether the PDF's page is shown as the app's own drawing over the
+  /// engine's view: in the paginated layout, cropped or whole, so its text
+  /// can be selected (READER_ENGINE_SPECIFICATION.md §11.7) and it can be
+  /// cropped, which the engine cannot do.
+  bool _showsDrawnPdfPage(ReaderOpen state) {
+    if (state.book.format != PublicationFormat.pdf) return false;
+    final preferences = ref.read(readerPreferencesProvider);
+    return preferences.pdfLayout == PageLayout.paginated &&
+        ref.read(bookCoverServiceProvider).canUsePdfPages;
+  }
+
+  /// Whether the drawn PDF pages are cropped to their print.
   bool _cropsMargins(ReaderOpen state) {
     if (state.book.format != PublicationFormat.pdf) return false;
     // Read, not watched: also used outside build; build watches them.
@@ -619,43 +641,115 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         child: const AppLoadingIndicator(),
       );
     }
-    return ZoomablePdfPage(
-      // A new page starts at its normal size.
-      key: ValueKey(('reader-cropped-page', index)),
-      file: file,
-      paint: (file, fit) => _PdfCard(
+    final region = _pdfRegions[index];
+    final selectable = _pdfText && !overview && region != null;
+    return ValueListenableBuilder(
+      valueListenable: _selecting,
+      builder: (context, selecting, _) => ZoomablePdfPage(
+        // A new page starts at its normal size.
+        key: ValueKey(('reader-cropped-page', index)),
         file: file,
-        filter: filter,
-        paper: colors.pdfPaper,
-        fit: fit,
+        panEnabled: !selecting,
+        overlay: selectable
+            ? (page, zoom) => PdfTextSelectionLayer(
+                key: ValueKey(('reader-pdf-selection', index)),
+                page: page,
+                drawn: region,
+                zoom: zoom,
+                selecting: _selecting,
+                select: (start, stop) => _selectPdfText(index, start, stop),
+                onLookUp: (selection) =>
+                    unawaited(_lookUpPdfText(index, selection)),
+                onQuote: (selection) => ref
+                    .read(readerControllerProvider(widget.request).notifier)
+                    .pdfTextAction(
+                      index,
+                      ReaderTextAction.quote,
+                      selection.text,
+                    ),
+                onCopied: () =>
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(const SnackBar(content: Text('Copied.'))),
+              )
+            : null,
+        paint: (file, fit) => _PdfCard(
+          file: file,
+          filter: filter,
+          paper: colors.pdfPaper,
+          fit: fit,
+        ),
+        drawPart: (part, width) async {
+          final watch = Stopwatch()..start();
+          final drawn = await (await _pdfPages)?.drawPart(
+            index,
+            part,
+            width: width,
+          );
+          ref
+              .read(appLoggerProvider)
+              .debug(
+                'reader.pdf_zoom_part',
+                fields: {'ms': watch.elapsedMilliseconds, 'width': width},
+              );
+          return drawn;
+        },
+        onZoomed: (zoomed) => setState(
+          () => _zoomedPage = zoomed
+              ? index
+              : (_zoomedPage == index ? null : _zoomedPage),
+        ),
+        // The overview shows the whole page.
+        resetZoom: overview,
+        // In the overview, the page overview handles taps itself.
+        onTap: overview
+            ? null
+            : () => _controlsVisible.value = !_controlsVisible.value,
       ),
-      drawPart: (part, width) async {
-        final watch = Stopwatch()..start();
-        final drawn = await (await _pdfPages)?.drawPart(
-          index,
-          part,
-          width: width,
-        );
-        ref
-            .read(appLoggerProvider)
-            .debug(
-              'reader.pdf_zoom_part',
-              fields: {'ms': watch.elapsedMilliseconds, 'width': width},
-            );
-        return drawn;
-      },
-      onZoomed: (zoomed) => setState(
-        () => _zoomedPage = zoomed
-            ? index
-            : (_zoomedPage == index ? null : _zoomedPage),
-      ),
-      // The overview shows the whole page.
-      resetZoom: overview,
-      // In the overview, the page overview handles taps itself.
-      onTap: overview
-          ? null
-          : () => _controlsVisible.value = !_controlsVisible.value,
     );
+  }
+
+  /// The text of PDF page [index] from [start] to [stop]; null when there
+  /// is none or it cannot be read.
+  Future<PdfTextSelection?> _selectPdfText(
+    int index,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  ) async {
+    try {
+      return await (await _pdfPages)?.selectText(index, start, stop);
+    } on AppError catch (error) {
+      ref
+          .read(appLoggerProvider)
+          .warning('reader.pdf_select_failed', error: error);
+    } on StateError {
+      // The pages were closed (cropping switched): nothing is selected.
+    }
+    return null;
+  }
+
+  /// Looks up [selection] on PDF page [index], with the sentence around it
+  /// when it can be found.
+  Future<void> _lookUpPdfText(int index, PdfTextSelection selection) async {
+    String? sentence;
+    try {
+      sentence = await (await _pdfPages)?.sentenceAround(index, selection);
+    } on AppError catch (error) {
+      // Saved without a sentence.
+      ref
+          .read(appLoggerProvider)
+          .warning('reader.pdf_sentence_failed', error: error);
+    } on StateError {
+      // The pages were closed: looked up without a sentence.
+    }
+    if (!mounted) return;
+    ref
+        .read(readerControllerProvider(widget.request).notifier)
+        .pdfTextAction(
+          index,
+          ReaderTextAction.lookUp,
+          selection.text,
+          sentence: sentence,
+        );
   }
 
   /// Colours of the overview: cards in the page colour on a slightly
@@ -770,16 +864,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     bool current() => mounted && opened == _pdfOpened;
     unawaited(
       pages
-          .then<File?>((pages) => pages?.page(index))
-          .then<void>((file) async {
+          .then<(File, PdfPageRegion, bool)?>((pages) async {
+            if (pages == null) return null;
+            final file = await pages.page(index);
+            return (file, await pages.drawnRegion(index), pages.supportsText);
+          })
+          .then<void>((drawn) async {
             if (!mounted || !current()) return;
-            if (file == null) {
+            if (drawn == null) {
               setState(() => _pdfUnavailable = true);
               return;
             }
+            final (file, region, text) = drawn;
             // Decoded before it is shown, so it never appears blank.
             await precacheImage(FileImage(file), context, onError: (_, _) {});
-            if (current()) setState(() => _pdfFiles[index] = file);
+            if (current()) {
+              setState(() {
+                _pdfFiles[index] = file;
+                _pdfRegions[index] = region;
+                _pdfText = text;
+              });
+            }
           })
           .catchError((Object _) {
             if (current()) setState(() => _pdfFailed.add(index));
@@ -826,6 +931,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _pdfAsked.clear();
     _pdfFailed.clear();
     _pdfUnavailable = false;
+    _pdfRegions.clear();
+    _pdfText = false;
   }
 
   void _openPdfPages(ReaderOpen state) {

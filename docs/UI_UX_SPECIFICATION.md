@@ -655,10 +655,35 @@ Empty state should explain how to create a bookmark while reading.
 Bookmarks are the first section of the **Saved** tab (§6.1), beside
 Quotes and Vocabulary.
 
+#### PDF selection
+
+Added 28 Nov 2026; Android 15 and later, Pages layout only (the app
+draws the page, whole or with margins cropped). Hidden where the PDF's
+text cannot be read: before Android 15, in the Scroll layout, and on
+pages without text (scans), where a long press does nothing.
+
+- A long press selects the word under the finger, with a light haptic
+  tick. Selected text is shaded in the warm accent (`accentWarm`, 30%),
+  which shows on light and dark pages; a round handle in the same colour
+  hangs below each end. Moving the finger before lifting it, or dragging
+  a handle, extends the selection a whole word at a time. Handles keep
+  their size when the page is zoomed in.
+- The selection menu (the system's text toolbar, above the selection)
+  offers **Look up**, **Save quote** and **Copy**: no highlights or
+  notes for PDF. It hides while a handle is dragged.
+- Look up opens the look-up sheet; a saved word keeps the sentence
+  around it when it can be found. Save quote confirms "Quote saved.";
+  Copy confirms "Copied." Each clears the selection.
+- Quotes and words from a PDF are placed at their page; Open in book
+  opens that page.
+- While text is selected, swipes and side taps do not turn the page and
+  one finger does not move a zoomed page; a tap anywhere on the page
+  clears the selection instead of showing the controls.
+
 #### Look up
 
-Selecting text in an EPUB offers **Look up** first in the selection
-menu. A sheet opens over the page (about half height, draggable) with
+Selecting text in an EPUB, or in a PDF (PDF selection above), offers
+**Look up** first in the selection menu. A sheet opens over the page (about half height, draggable) with
 the word as printed in the dictionary in the reading serif, then its
 meanings grouped by word class (*noun*, *verb*, *adjective*, *adverb*)
 in the order they first appear, most common first. Each meaning is
@@ -683,8 +708,8 @@ opened" with Try again. Settings → About credits the dictionary.
 
 #### Quotes
 
-**Purpose:** Re-read passages saved while reading. In an EPUB, select
-text and choose **Save quote** in the selection menu; the reader
+**Purpose:** Re-read passages saved while reading. In an EPUB or a PDF,
+select text and choose **Save quote** in the selection menu; the reader
 confirms with "Quote saved." The passage is not marked in the text.
 
 Each quote row shows the passage in the reading serif (up to six lines)

@@ -368,8 +368,8 @@ passages.
 -   List every quote, newest first, in the Saved tab.
 -   Show a quote whole, open its book at its place, copy it and delete
     it with undo.
--   EPUB first; PDF follows once PDF text selection is validated (see
-    `IMPLEMENTATION_PLAN.md`).
+-   EPUB and PDF. PDF text can be selected on Android 15 and later, in
+    the Pages layout; a PDF quote is placed at its page.
 
 **FR-ANNOT-05: Dictionary look-up (added 28 Nov 2026)**
 
@@ -377,7 +377,8 @@ passages.
     the page, offline, from a bundled English dictionary (Open English
     WordNet), with examples and synonyms.
 -   Find base words for inflected forms ("ran" → run, "books" → book).
--   English only. EPUB first; PDF follows with PDF text selection.
+-   English only. EPUB and PDF (where PDF text can be selected, as in
+    FR-ANNOT-04).
 
 **FR-ANNOT-06: Vocabulary (added 28 Nov 2026)**
 
@@ -388,7 +389,7 @@ passages.
     sentence and meanings, open its book at its place, and delete it
     with undo.
 -   Words are kept when their book is removed, with the book's title.
--   EPUB first; PDF follows with PDF text selection.
+-   EPUB and PDF; a PDF word is placed at its page.
 
 **Important implementation requirement:** EPUB annotations must use
 stable document locations such as EPUB CFI or the reading engine's

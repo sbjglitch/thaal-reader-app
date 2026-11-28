@@ -5,9 +5,11 @@ import '../../core/errors/app_errors.dart';
 import '../../core/logging/app_logger.dart';
 import '../../domain/entities/managed_path.dart';
 import '../../domain/entities/pdf_page_region.dart';
+import '../../domain/entities/pdf_page_text.dart';
 import '../../domain/services/pdf_book_crop.dart';
 import '../../domain/services/pdf_ink_bounds.dart';
 import '../../domain/services/pdf_page_renderer.dart';
+import '../../domain/services/pdf_sentence_around.dart';
 import '../storage/library_storage.dart';
 
 /// Pages of the PDF being read, drawn by the app (not the engine) for page
@@ -42,6 +44,9 @@ class PdfReadingPages {
   File? _part;
   int _parts = 0;
 
+  /// The whole text of each page asked for by [sentenceAround].
+  final Map<int, Future<String>> _texts = {};
+
   /// Printed parts of the pages looked at so far (null: blank page).
   final Map<int, PdfPageRegion?> _ink = {};
   Future<PdfBookCrop?>? _crop;
@@ -51,6 +56,73 @@ class PdfReadingPages {
   final bool cropMargins;
 
   int get pageCount => _session.pageCount;
+
+  /// Whether the pages' text can be selected ([selectText]).
+  bool get supportsText => _session.supportsText;
+
+  /// The part of page [pageIndex] that its drawing ([page]) shows.
+  Future<PdfPageRegion> drawnRegion(int pageIndex) {
+    if (_closed) throw StateError('pages are closed');
+    RangeError.checkValueInInterval(pageIndex, 0, pageCount - 1, 'pageIndex');
+    return _drawnRegion(pageIndex);
+  }
+
+  /// The text of page [pageIndex] from [start] to [stop] (fractions of the
+  /// whole page), as [PdfDrawingSession.selectText]. Throws [CoverError]
+  /// when it cannot be read.
+  Future<PdfTextSelection?> selectText(
+    int pageIndex,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  ) {
+    if (_closed) throw StateError('pages are closed');
+    return _session.selectText(pageIndex, start, stop);
+  }
+
+  /// The sentence around [selection] on page [pageIndex], or null when it
+  /// cannot be found (READER_ENGINE_SPECIFICATION.md §11.7). Throws
+  /// [CoverError] when the page's text cannot be read.
+  Future<String?> sentenceAround(
+    int pageIndex,
+    PdfTextSelection selection,
+  ) async {
+    if (_closed) throw StateError('pages are closed');
+    final first = selection.boxes.firstOrNull;
+    if (first == null) return null;
+    final text = await _textOf(pageIndex);
+    // Selected from the page's start to the middle of the selection's
+    // first box: its length says where the selection is in the text.
+    final before = await _session.selectText(
+      pageIndex,
+      null,
+      PdfPagePoint(
+        ((first.left + first.right) / 2).clamp(0, 1),
+        ((first.top + first.bottom) / 2).clamp(0, 1),
+      ),
+    );
+    if (before == null) return null;
+    return pdfSentenceAround(
+      pageText: text,
+      selected: selection.text,
+      near: before.text.length,
+    );
+  }
+
+  Future<String> _textOf(int pageIndex) {
+    final known = _texts[pageIndex];
+    if (known != null) return known;
+    final reading = _session
+        .pageText(pageIndex)
+        .then((runs) => runs.map((run) => run.text).join());
+    _texts[pageIndex] = reading;
+    reading.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_texts[pageIndex], reading)) _texts.remove(pageIndex);
+      },
+    );
+    return reading;
+  }
 
   /// The drawn image of page [pageIndex] (0-based): cropped when
   /// [cropMargins] is set and the book's margins are worth cropping, the

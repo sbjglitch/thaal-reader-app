@@ -923,7 +923,8 @@ text calls, with every position as a fraction of the page:
 - `pageText(page)`: the page's text (`Page.getTextContents`).
 - `selectText(page, start, stop)`: the text between two points with one
   box per line (`Page.selectContent`); the same point twice selects the
-  word under it.
+  word under it. With no start, it selects from the beginning of the
+  page's text.
 
 `pdfBoxWithin` and `pdfPointOnPage` map boxes onto a drawn, cropped or
 zoomed part of the page and a touch back onto the page.
@@ -947,8 +948,42 @@ library). On the phone it logs only numbers: 9 PDFs, about 110 pages.
 - A drag between two points that are not on text can select nothing on
   some PDFs (one book: every sampled page), even where single words
   select. Phase 6 should start and end a drag on words.
+- Between two different points the selection is **letter by letter**:
+  it starts and stops at the letters under the points, not at word
+  edges. Only a single point snaps to a word.
+- Selections carry **no character positions**: `PageSelection`'s start
+  and stop indexes are always -1 when made from points.
+- Selecting from the page's start (index 0) to the middle of a word's
+  box gives the page text up to a letter of that word: in 3,395 of 3,427
+  words on the phone (99%) exactly, and within 5 letters otherwise.
+  Aiming at the raw touch point instead of the word's box was off by a
+  line or more in about 15% of hits.
 - Not yet checked: right-to-left text, multi-column reading order and
   rotated pages.
+
+**Selection (phase 6).** `PdfTextSelectionLayer` lies over the drawn page
+(whole or cropped, and zoomed with it) in the paginated layout, when
+`supportsText` is true; never in the scroll layout, where the engine shows
+the pages.
+
+- A long press selects the word under the finger. Moving the finger, or
+  dragging a handle, moves that end to the word under the finger (a
+  single-point selection), then selects from just inside the first letter
+  of the start word to just inside the last letter of the stop word, so
+  the selection always holds whole words. Off the text, it stays as it
+  was. One selection call runs at a time; only the latest finger position
+  waits.
+- While text is selected, the page-turn gestures take nothing (as for
+  EPUB) and one finger no longer moves a zoomed page, so the handles can
+  be dragged; a tap clears the selection.
+- The sentence for a looked-up word (`PdfReadingPages.sentenceAround`):
+  the page's whole text, read once per page; its position from the
+  selection made from the page's start to the middle of the word's first
+  box; then the copy of the word nearest that position and
+  `sentenceAround` on 300 letters either side. Without a box, or when the
+  word is not in the text, the word is saved without a sentence.
+- Quotes and words are placed at the page (the current position's
+  locator), not at the text: PDF locators have no finer place.
 
 ## 12. Search
 

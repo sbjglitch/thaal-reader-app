@@ -189,6 +189,14 @@ void main() {
     });
     expect(selection?.text, 'world');
     expect(selection?.boxes.single, const PdfPageRegion(0.3, 0.1, 0.5, 0.12));
+
+    // From the beginning of the page's text: no start is sent.
+    await session.selectText(2, null, const PdfPagePoint(0.4, 0.11));
+    expect(calls.last.arguments, {
+      'session': 7,
+      'page': 2,
+      'stop': [0.4, 0.11],
+    });
   });
 
   test(

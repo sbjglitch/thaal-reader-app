@@ -22,6 +22,8 @@ class ZoomablePdfPage extends StatefulWidget {
     required this.onZoomed,
     this.onTap,
     this.resetZoom = false,
+    this.overlay,
+    this.panEnabled = true,
   });
 
   /// The most the page can be enlarged.
@@ -48,6 +50,15 @@ class ZoomablePdfPage extends StatefulWidget {
 
   /// When this becomes true, the page goes back to its normal size.
   final bool resetZoom;
+
+  /// Laid over the page and moved and zoomed with it, above its sharp
+  /// part: given where the drawing lies (unzoomed) and how much it is
+  /// enlarged. Touches it does not take reach the page.
+  final Widget Function(Rect page, double zoom)? overlay;
+
+  /// Whether one finger moves the zoomed-in page; off while text is
+  /// selected, so the handles can be dragged. Pinches still zoom.
+  final bool panEnabled;
 
   @override
   State<ZoomablePdfPage> createState() => ZoomablePdfPageState();
@@ -229,6 +240,7 @@ class ZoomablePdfPageState extends State<ZoomablePdfPage> {
               child: InteractiveViewer(
                 transformationController: _transform,
                 maxScale: ZoomablePdfPage.maxScale,
+                panEnabled: widget.panEnabled,
                 child: MediaQuery(
                   // Taps on the page keep the device's own slop.
                   data: media,
@@ -250,6 +262,18 @@ class ZoomablePdfPageState extends State<ZoomablePdfPage> {
                   ),
                 ),
               ),
+            if (widget.overlay case final overlay?)
+              if (_imageSize case final image?)
+                ListenableBuilder(
+                  listenable: _transform,
+                  builder: (context, _) => Transform(
+                    transform: _transform.value,
+                    child: overlay(
+                      pageRect(image, _viewport),
+                      _transform.value.getMaxScaleOnAxis(),
+                    ),
+                  ),
+                ),
           ],
         );
       },

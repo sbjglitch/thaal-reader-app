@@ -467,6 +467,35 @@ class ReaderController extends Notifier<ReaderState> {
     }
   }
 
+  /// The user chose [action] on [text] selected on PDF page [pageIndex]
+  /// (0-based), as drawn by the app (READER_ENGINE_SPECIFICATION.md §11.7):
+  /// look it up or save it as a quote, placed at that page. Dropped when
+  /// that page is no longer shown. PDF has no highlights.
+  void pdfTextAction(
+    int pageIndex,
+    ReaderTextAction action,
+    String text, {
+    String? sentence,
+  }) {
+    final current = state;
+    if (current is! ReaderOpen ||
+        current.book.format != PublicationFormat.pdf ||
+        (action != ReaderTextAction.lookUp &&
+            action != ReaderTextAction.quote)) {
+      return;
+    }
+    final position = current.position;
+    if (position == null || position.pageNumber != pageIndex + 1) return;
+    _onEvent(
+      ReaderTextActionEvent(
+        action: action,
+        locator: position.locator,
+        selectedText: text,
+        sentence: sentence,
+      ),
+    );
+  }
+
   void _onEvent(ReaderEvent event) {
     final current = state;
     if (current is! ReaderOpen) return;

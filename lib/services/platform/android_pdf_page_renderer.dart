@@ -157,14 +157,14 @@ class _AndroidPdfDrawingSession implements PdfDrawingSession {
   @override
   Future<PdfTextSelection?> selectText(
     int pageIndex,
-    PdfPagePoint start,
+    PdfPagePoint? start,
     PdfPagePoint stop,
   ) => _open(() async {
     final selected = await AndroidPdfPageRenderer._channel
         .invokeMapMethod<String, Object?>('selectText', {
           'session': _id,
           'page': pageIndex,
-          'start': [start.x, start.y],
+          if (start != null) 'start': [start.x, start.y],
           'stop': [stop.x, stop.y],
         });
     if (selected case {'text': final String text, 'bounds': final Object bounds}

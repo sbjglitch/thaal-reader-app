@@ -597,6 +597,81 @@ void main() {
     });
   });
 
+  group('PDF text actions', () {
+    Future<void> eventually(bool Function() condition) async {
+      for (var i = 0; i < 200 && !condition(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(condition(), isTrue);
+    }
+
+    Future<List<ReaderNotice>> openAtPage(int page) async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+      reader
+        ..emit(const ReaderReady())
+        ..emit(ReaderPositionChanged(position('p', page: page)));
+      await settle();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      return notices;
+    }
+
+    test('look up is placed at the page, with the sentence', () async {
+      final notices = await openAtPage(7);
+      controller().pdfTextAction(
+        6,
+        ReaderTextAction.lookUp,
+        'word',
+        sentence: 'A word here.',
+      );
+      await eventually(() => notices.isNotEmpty);
+      final notice = notices.single as LookUpNotice;
+      expect(notice.text, 'word');
+      expect(notice.source?.bookId, 'book-1');
+      expect(notice.source?.sentence, 'A word here.');
+      expect(notice.source?.locator.locator['href'], 'p');
+    });
+
+    test('save quote stores the text at the page', () async {
+      final notices = await openAtPage(7);
+      controller().pdfTextAction(6, ReaderTextAction.quote, 'Some words');
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSavedNotice>());
+      final quote = (await DriftQuoteRepository(
+        db,
+      ).watchAllQuotes().first).single;
+      expect(quote.text, 'Some words');
+      expect(quote.bookId, 'book-1');
+    });
+
+    test(
+      'text from a page no longer shown, or a highlight, is dropped',
+      () async {
+        final notices = await openAtPage(7);
+        controller()
+          ..pdfTextAction(2, ReaderTextAction.quote, 'Old page')
+          ..pdfTextAction(6, ReaderTextAction.highlight, 'No highlights');
+        await settle();
+        await settle();
+        expect(notices, isEmpty);
+        expect(await DriftQuoteRepository(db).watchAllQuotes().first, isEmpty);
+      },
+    );
+
+    test('EPUB text never comes this way', () async {
+      await addBook();
+      await start();
+      reader.emit(ReaderPositionChanged(position('c1', page: 1)));
+      await settle();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      controller().pdfTextAction(0, ReaderTextAction.lookUp, 'word');
+      await settle();
+      expect(notices, isEmpty);
+    });
+  });
+
   group('dark PDF style', () {
     test('is saved with the book and shown at once', () async {
       await addBook(format: PublicationFormat.pdf);

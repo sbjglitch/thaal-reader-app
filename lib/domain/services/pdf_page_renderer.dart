@@ -56,10 +56,11 @@ abstract interface class PdfDrawingSession {
   Future<List<PdfPageTextRun>> pageText(int pageIndex);
 
   /// The text from [start] to [stop] on page [pageIndex], or null when
-  /// there is none; when they are the same point, the word under it.
+  /// there is none; when they are the same point, the word under it. With
+  /// no [start], from the beginning of the page's text.
   Future<PdfTextSelection?> selectText(
     int pageIndex,
-    PdfPagePoint start,
+    PdfPagePoint? start,
     PdfPagePoint stop,
   );
 

@@ -53,6 +53,10 @@ class _FakePages implements PdfPageRenderer {
   /// Pages that can be drawn but not looked at.
   final failGray = <int>{};
 
+  /// Every page's text, when it can be read: one line, each letter a
+  /// thousandth of the page wide, so a point's x is its letter.
+  String? text;
+
   @override
   bool get isSupported => supported;
 
@@ -104,19 +108,34 @@ class _FakeSession implements PdfDrawingSession {
     await File(outputPath).writeAsString('page $pageIndex at $width');
   }
 
-  @override
-  bool get supportsText => false;
+  final textRead = <int>[];
 
   @override
-  Future<List<PdfPageTextRun>> pageText(int pageIndex) =>
-      throw UnimplementedError();
+  bool get supportsText => _pages.text != null;
 
+  @override
+  Future<List<PdfPageTextRun>> pageText(int pageIndex) async {
+    textRead.add(pageIndex);
+    return [PdfPageTextRun(text: _pages.text!, boxes: const [])];
+  }
+
+  /// Only from the page's start, as [PdfReadingPages.sentenceAround] asks:
+  /// up to and including the letter under [stop].
   @override
   Future<PdfTextSelection?> selectText(
     int pageIndex,
-    PdfPagePoint start,
+    PdfPagePoint? start,
     PdfPagePoint stop,
-  ) => throw UnimplementedError();
+  ) async {
+    if (start != null) throw UnimplementedError();
+    final text = _pages.text!;
+    final letter = (stop.x * 1000).floor();
+    if (letter >= text.length) return null;
+    return PdfTextSelection(
+      text: text.substring(0, letter + 1),
+      boxes: const [],
+    );
+  }
 
   @override
   Future<GrayPdfPage> grayPage(int pageIndex, {required int width}) async {
@@ -410,6 +429,40 @@ void main() {
 
   group('reading pages', () {
     const text = PdfPageRegion(0.2, 0.1, 0.8, 0.9);
+
+    test('the sentence around a selection is found in the page text', () async {
+      await addBook(format: PublicationFormat.pdf);
+      pages.text = 'One cat sat. Two cat ran. Three cat slept.';
+      final reading = await service().openReadingPages(
+        'book-1',
+        width: 1080,
+        cropMargins: false,
+      );
+      expect(reading.supportsText, isTrue);
+      expect(await reading.drawnRegion(2), PdfPageRegion.whole);
+      // The second "cat", at letters 17 to 19.
+      final second = pages.text!.indexOf('cat', 10);
+      PdfTextSelection cat(int at) => PdfTextSelection(
+        text: 'cat',
+        boxes: [PdfPageRegion(at / 1000, 0.1, (at + 3) / 1000, 0.12)],
+      );
+      expect(await reading.sentenceAround(2, cat(second)), 'Two cat ran.');
+      expect(
+        await reading.sentenceAround(2, cat(pages.text!.lastIndexOf('cat'))),
+        'Three cat slept.',
+      );
+      // The page's text is read once.
+      expect(pages.session!.textRead, [2]);
+      // No box: no place to look from.
+      expect(
+        await reading.sentenceAround(
+          2,
+          const PdfTextSelection(text: 'cat', boxes: []),
+        ),
+        isNull,
+      );
+      await reading.close();
+    });
 
     /// A book of 20 pages printed in [text], but for [wide] pages.
     Future<void> printed({Map<int, PdfPageRegion> wide = const {}}) async {
