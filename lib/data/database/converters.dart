@@ -22,6 +22,7 @@ class WireEnumConverter<T extends WireEnum> extends TypeConverter<T, String> {
 const publicationFormatConverter = WireEnumConverter(PublicationFormat.values);
 const readingStatusConverter = WireEnumConverter(ReadingStatus.values);
 const highlightColorConverter = WireEnumConverter(HighlightColor.values);
+const pdfDarkStyleConverter = WireEnumConverter(PdfDarkStyle.values);
 
 /// `authors_json`: a JSON array of strings (DATABASE_SCHEMA.md §5.1).
 class AuthorsConverter extends TypeConverter<List<String>, String> {

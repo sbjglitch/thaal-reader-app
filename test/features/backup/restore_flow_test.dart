@@ -27,6 +27,9 @@ class _Picker implements DocumentPicker {
   Future<List<ImportSource>> pickPublications() async => const [];
 
   @override
+  Future<ImportSource?> pickImage() async => null;
+
+  @override
   Future<void> releaseTemporaryFiles() async => releases++;
 }
 

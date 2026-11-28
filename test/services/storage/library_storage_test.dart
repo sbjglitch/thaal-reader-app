@@ -103,6 +103,26 @@ void main() {
     );
   });
 
+  test('deletes single book files, and only under books/', () async {
+    final cover = ManagedPath.parse('books/b1/cover.png');
+    await storage.file(cover).create(recursive: true);
+    await storage.deleteBookFile(cover);
+    expect(await storage.exists(cover), isFalse);
+    await storage.deleteBookFile(cover); // Idempotent.
+
+    final area = await storage.createStagingArea();
+    final staged = storage.stagedFile(area, 'x.png');
+    expect(staged.isWithin(area), isTrue);
+    expect(
+      storage.deleteBookFile(staged),
+      throwsStorageError(StorageErrorKind.unsafePath),
+    );
+    expect(
+      () => storage.stagedFile(ManagedPath.parse('books/b1'), 'x.png'),
+      throwsStorageError(StorageErrorKind.unsafePath),
+    );
+  });
+
   test('missing files are reported, not thrown', () async {
     final path = storage.publicationPath('gone', PublicationFormat.epub);
     expect(await storage.exists(path), isFalse);

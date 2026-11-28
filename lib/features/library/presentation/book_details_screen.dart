@@ -7,12 +7,14 @@ import '../../../app/theme/app_color_tokens.dart';
 import '../../../app/theme/app_radius_tokens.dart';
 import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../core/utils/byte_format.dart';
+import '../../../core/utils/languages.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../domain/entities/enums.dart';
 import '../application/library_items.dart';
 import 'book_actions.dart';
+import 'cover_actions.dart';
 import 'widgets/book_cover.dart';
 
 /// The book with [bookId], or null once it is no longer in the library.
@@ -37,8 +39,20 @@ class BookDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(libraryItemProvider(bookId));
+    final found = item.value != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Details')),
+      appBar: AppBar(
+        title: const Text('Details'),
+        actions: [
+          if (found)
+            IconButton(
+              tooltip: 'Edit details',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push(AppRoutes.bookEditLocation(bookId)),
+            ),
+          const SizedBox(width: AppSpacing.space8),
+        ],
+      ),
       body: item.when(
         loading: () => const AppLoadingIndicator(),
         error: (_, _) => AppErrorState(
@@ -91,7 +105,8 @@ class _Details extends ConsumerWidget {
         ('Last opened', localizations.formatMediumDate(lastOpened.toLocal())),
       if (book.publisher case final publisher?) ('Publisher', publisher),
       if (book.publishedAt case final published?) ('Published', published),
-      if (book.language case final language?) ('Language', language),
+      if (book.language case final language?)
+        ('Language', languageLabel(language)),
     ];
 
     return ListView(
@@ -105,12 +120,7 @@ class _Details extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BookCover(
-              format: book.format,
-              file: item.coverFile,
-              width: 96,
-              height: 140,
-            ),
+            BookCover(book: book, file: item.coverFile, width: 96, height: 144),
             const SizedBox(width: AppSpacing.space16),
             Expanded(
               child: Column(
@@ -126,6 +136,17 @@ class _Details extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  const SizedBox(height: AppSpacing.space8),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: AppSpacing.space12,
+                      ),
+                    ),
+                    onPressed: () => showChangeCover(context, ref, book),
+                    icon: const Icon(Icons.image_outlined),
+                    label: const Text('Change cover'),
+                  ),
                 ],
               ),
             ),
@@ -134,7 +155,7 @@ class _Details extends ConsumerWidget {
         const SizedBox(height: AppSpacing.space20),
         if (item.fileAvailable)
           FilledButton.icon(
-            onPressed: () => context.push(AppRoutes.readerLocation(book.id)),
+            onPressed: () => openReader(context, book.id),
             icon: const Icon(Icons.menu_book_outlined),
             label: Text(
               book.readingStatus == ReadingStatus.unread

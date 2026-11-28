@@ -31,13 +31,22 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     ReaderOpen state,
-    Future<bool> Function(double) onJump,
-  ) => tester.pumpWidget(
+    Future<bool> Function(double) onJump, {
+    ValueChanged<double?>? onPreview,
+    double? origin,
+    VoidCallback? onReturn,
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
         body: Center(
-          child: ReaderScrubber(state: state, onJump: onJump),
+          child: ReaderScrubber(
+            state: state,
+            onJump: onJump,
+            onPreview: onPreview,
+            origin: origin,
+            onReturn: onReturn,
+          ),
         ),
       ),
     ),
@@ -107,5 +116,50 @@ void main() {
 
     await pump(tester, epubAt(0.8), (_) async => true);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 0.8);
+  });
+
+  group('in the page overview', () {
+    testWidgets('a drag reports where it is, then that it ended', (
+      tester,
+    ) async {
+      final previews = <double?>[];
+      await pump(
+        tester,
+        epubAt(0.2),
+        (_) async => true,
+        onPreview: previews.add,
+      );
+      await tester.drag(find.byType(Slider), const Offset(2000, 0));
+      await tester.pump();
+      expect(previews.first, isNotNull);
+      expect(previews.last, isNull);
+    });
+
+    testWidgets('the way back shows only away from where it started', (
+      tester,
+    ) async {
+      var returned = 0;
+      await pump(
+        tester,
+        pdfAt(5),
+        (_) async => true,
+        origin: ReaderScrubber.currentValue(pdfAt(5)),
+        onReturn: () => returned++,
+      );
+      expect(find.byKey(const ValueKey('scrubber-origin')), findsNothing);
+      final height = tester.getSize(find.byType(ReaderScrubber)).height;
+
+      await pump(
+        tester,
+        pdfAt(120),
+        (_) async => true,
+        origin: ReaderScrubber.currentValue(pdfAt(5)),
+        onReturn: () => returned++,
+      );
+      await tester.tap(find.byTooltip('Back to page 5 of 200'));
+      expect(returned, 1);
+      // Room for it was kept, so the bar does not change size.
+      expect(tester.getSize(find.byType(ReaderScrubber)).height, height);
+    });
   });
 }

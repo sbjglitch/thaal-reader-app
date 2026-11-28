@@ -99,6 +99,7 @@ final class ReaderOpen extends ReaderState {
     this.supportsHighlights = false,
     this.supportsProgressionJump = false,
     this.pageCount,
+    this.locationCount,
     this.supportsSearch = false,
     this.search = const ReaderSearchIdle(),
   });
@@ -126,16 +127,20 @@ final class ReaderOpen extends ReaderState {
   /// Pages of the PDF; null for EPUB or when unknown.
   final int? pageCount;
 
+  /// Locations in the EPUB; null for PDF or when unknown.
+  final int? locationCount;
+
   /// Text search is offered for this publication (EPUB only).
   final bool supportsSearch;
   final ReaderSearch search;
 
   ReaderOpen copyWith({
+    Book? book,
     bool? ready,
     ReaderPosition? position,
     ReaderSearch? search,
   }) => ReaderOpen(
-    book: book,
+    book: book ?? this.book,
     toc: toc,
     initialLocator: initialLocator,
     ready: ready ?? this.ready,
@@ -144,6 +149,7 @@ final class ReaderOpen extends ReaderState {
     supportsHighlights: supportsHighlights,
     supportsProgressionJump: supportsProgressionJump,
     pageCount: pageCount,
+    locationCount: locationCount,
     supportsSearch: supportsSearch,
     search: search ?? this.search,
   );
@@ -304,6 +310,7 @@ class ReaderController extends Notifier<ReaderState> {
       supportsHighlights: supportsHighlights,
       supportsProgressionJump: _reader.supportsProgressionJump,
       pageCount: _reader.pageCount,
+      locationCount: _reader.locationCount,
       supportsSearch: _reader.supportsSearch,
     );
     if (supportsHighlights) {
@@ -447,6 +454,25 @@ class ReaderController extends Notifier<ReaderState> {
         : true;
     if (!applied) return false;
     await ref.read(readerPreferencesProvider.notifier).save(preferences);
+    return true;
+  }
+
+  /// Sets how this PDF looks in the dark PDF theme and saves it with the
+  /// book. Returns false when it could not be saved; nothing changes then.
+  Future<bool> setPdfDarkStyle(PdfDarkStyle style) async {
+    final current = state;
+    if (current is! ReaderOpen) return false;
+    if (current.book.pdfDarkStyle == style) return true;
+    try {
+      await ref.read(bookRepositoryProvider).updatePdfDarkStyle(bookId, style);
+    } on AppError catch (error) {
+      _logger.warning('reader.pdf_dark_style_failed', error: error);
+      return false;
+    }
+    final latest = state;
+    if (!_disposed && latest is ReaderOpen) {
+      state = latest.copyWith(book: latest.book.copyWith(pdfDarkStyle: style));
+    }
     return true;
   }
 

@@ -51,3 +51,17 @@ enum HighlightColor implements WireEnum {
   @override
   final String wireName;
 }
+
+/// How a PDF's pages are recoloured in the dark PDF theme, chosen per book
+/// (DATABASE_SCHEMA.md §5.1). Text and pictures cannot be told apart on a
+/// rendered page: [keepColors] inverts lightness but keeps hues, so
+/// pictures keep their colours while their light and dark parts swap.
+enum PdfDarkStyle implements WireEnum {
+  invertAll('invert'),
+  keepColors('keepColors');
+
+  const PdfDarkStyle(this.wireName);
+
+  @override
+  final String wireName;
+}

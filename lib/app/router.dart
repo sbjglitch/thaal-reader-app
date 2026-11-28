@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../core/widgets/app_error_state.dart';
 import '../features/bookmarks/presentation/bookmarks_screen.dart';
+import '../features/collections/presentation/collection_details_screen.dart';
 import '../features/collections/presentation/collections_screen.dart';
 import '../features/library/presentation/book_details_screen.dart';
+import '../features/library/presentation/edit_book_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/reader/application/reader_controller.dart';
 import '../features/reader/presentation/reader_screen.dart';
@@ -23,8 +25,20 @@ abstract final class AppRoutes {
   /// Book details, nested under the library so back returns to it.
   static const bookDetails = (name: 'bookDetails', path: 'books/:bookId');
 
+  /// One collection's books, nested under the collections tab.
+  static const collectionDetails = (
+    name: 'collectionDetails',
+    path: ':collectionId',
+  );
+
   /// Full-screen reader, outside the bottom-navigation shell (UI/UX §6.1).
   static const reader = (name: 'reader', path: '/reader/:bookId');
+
+  /// Editing a book's details, full screen above the tabs.
+  static const bookEdit = (name: 'bookEdit', path: '/edit-book/:bookId');
+
+  static String bookEditLocation(String bookId) =>
+      '/edit-book/${Uri.encodeComponent(bookId)}';
 
   /// Opens [bookId] at its saved position, or at [bookmarkId] when given.
   static String readerLocation(String bookId, {String? bookmarkId}) => Uri(
@@ -35,7 +49,33 @@ abstract final class AppRoutes {
   static String bookDetailsLocation(String bookId) =>
       '${library.path}/books/${Uri.encodeComponent(bookId)}';
 
+  static String collectionDetailsLocation(String collectionId) =>
+      '${collections.path}/${Uri.encodeComponent(collectionId)}';
+
   static const initialLocation = '/library';
+}
+
+/// Routers with a reader open or opening, so a second open is ignored.
+final Expando<bool> _readerOpen = Expando('readerOpen');
+
+/// Opens [bookId] in the reader, or at [bookmarkId] when given. Ignored while
+/// a reader is already open or opening, so a quick second tap cannot stack
+/// two readers: the app has one reader session at a time.
+Future<void> openReader(
+  BuildContext context,
+  String bookId, {
+  String? bookmarkId,
+}) async {
+  final router = GoRouter.of(context);
+  if (_readerOpen[router] ?? false) return;
+  _readerOpen[router] = true;
+  try {
+    await router.push<void>(
+      AppRoutes.readerLocation(bookId, bookmarkId: bookmarkId),
+    );
+  } finally {
+    _readerOpen[router] = null;
+  }
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -52,6 +92,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
       ),
+      GoRoute(
+        name: AppRoutes.bookEdit.name,
+        path: AppRoutes.bookEdit.path,
+        builder: (context, state) =>
+            EditBookScreen(bookId: state.pathParameters['bookId']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [
@@ -67,7 +113,19 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          _branch(AppRoutes.collections, (_) => const CollectionsScreen()),
+          _branch(
+            AppRoutes.collections,
+            (_) => const CollectionsScreen(),
+            routes: [
+              GoRoute(
+                name: AppRoutes.collectionDetails.name,
+                path: AppRoutes.collectionDetails.path,
+                builder: (context, state) => CollectionDetailsScreen(
+                  collectionId: state.pathParameters['collectionId']!,
+                ),
+              ),
+            ],
+          ),
           _branch(AppRoutes.bookmarks, (_) => const BookmarksScreen()),
           _branch(AppRoutes.settings, (_) => const SettingsScreen()),
         ],

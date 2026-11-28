@@ -12,6 +12,10 @@ abstract final class ReadingPageColors {
   static const twilightBackground = Color(0xFF2A2D36);
   static const twilightText = Color(0xFFCFCAC0);
 
+  /// Around and behind PDF pages in the dark PDF theme: the engine's white
+  /// surround inverts to exactly this, so the bars and margins match it.
+  static const pdfDarkBackground = Color(0xFF000000);
+
   /// Underline under the search match being shown. Orange reads on every
   /// reading theme and is not one of the highlight colours, so a search
   /// mark is not mistaken for a saved highlight.

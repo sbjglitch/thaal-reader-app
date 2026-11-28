@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/tab_app_bar.dart';
 import '../application/bookmarks.dart';
 import 'bookmark_widgets.dart';
 
@@ -17,7 +18,7 @@ class BookmarksScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bookmarks = ref.watch(allBookmarksProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Bookmarks')),
+      appBar: tabAppBar(context, title: 'Bookmarks'),
       body: bookmarks.when(
         loading: () => const AppLoadingIndicator(),
         error: (_, _) => AppErrorState(
@@ -58,8 +59,6 @@ class BookmarksScreen extends ConsumerWidget {
       context.push(AppRoutes.bookDetailsLocation(entry.book.id));
       return;
     }
-    context.push(
-      AppRoutes.readerLocation(entry.book.id, bookmarkId: entry.bookmark.id),
-    );
+    openReader(context, entry.book.id, bookmarkId: entry.bookmark.id);
   }
 }

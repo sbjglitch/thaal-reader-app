@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Matches the app's background colour token (light). -->
-    <color name="launch_background">#FFFFFF</color>
+    <color name="launch_background">#F8F4EB</color>
+    <!-- Behind the adaptive icon's artwork layer; the artwork covers it. -->
+    <color name="ic_launcher_background">#F98533</color>
 </resources>

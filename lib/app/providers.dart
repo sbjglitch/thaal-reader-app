@@ -20,6 +20,7 @@ import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/highlight_repository.dart';
 import '../domain/repositories/library_snapshot_repository.dart';
 import '../domain/repositories/reading_progress_repository.dart';
+import '../domain/services/pdf_page_renderer.dart';
 import '../domain/services/publication_inspector.dart';
 import '../services/backup/backup_export_service.dart';
 import '../services/backup/backup_format.dart';
@@ -27,8 +28,12 @@ import '../services/backup/backup_restore_service.dart';
 import '../services/backup/backup_saver.dart';
 import '../services/import/document_picker.dart';
 import '../services/import/import_service.dart';
+import '../services/library/book_cover_service.dart';
 import '../services/library/book_removal_service.dart';
+import '../services/library/ui_cover_image_processor.dart';
+import '../services/platform/android_pdf_page_renderer.dart';
 import '../services/platform/screen_brightness.dart';
+import '../services/platform/system_bars.dart';
 import '../services/reader/publication_reader.dart';
 import '../services/reader/readium_publication_inspector.dart';
 import '../services/reader/readium_publication_reader.dart';
@@ -40,6 +45,12 @@ import '../services/storage/library_storage.dart';
 /// App-wide logger. Bootstrap overrides this with the instance it uses for
 /// global error handlers, so there is a single logger per app run.
 final appLoggerProvider = Provider<AppLogger>((ref) => AppLogger());
+
+/// The app's version as shown in Settings, e.g. "1.0.0 (3)".
+final appVersionProvider = FutureProvider<String>((ref) async {
+  final info = await PackageInfo.fromPlatform();
+  return '${info.version} (${info.buildNumber})';
+});
 
 /// The opened database. Bootstrap (or a test) must override this.
 final appDatabaseProvider = Provider<AppDatabase>(
@@ -128,12 +139,31 @@ final bookRemovalServiceProvider = Provider<BookRemovalService>(
   ),
 );
 
+final pdfPageRendererProvider = Provider<PdfPageRenderer>(
+  (ref) => const AndroidPdfPageRenderer(),
+);
+
+final bookCoverServiceProvider = Provider<BookCoverService>(
+  (ref) => BookCoverService(
+    storage: ref.watch(libraryStorageProvider),
+    books: ref.watch(bookRepositoryProvider),
+    images: const UiCoverImageProcessor(),
+    pages: ref.watch(pdfPageRendererProvider),
+    inspector: ref.watch(publicationInspectorProvider),
+    logger: ref.watch(appLoggerProvider),
+  ),
+);
+
 final librarySnapshotRepositoryProvider = Provider<LibrarySnapshotRepository>(
   (ref) => DriftLibrarySnapshotRepository(ref.watch(appDatabaseProvider)),
 );
 
 final screenBrightnessProvider = Provider<ScreenBrightness>(
   (ref) => const PlatformScreenBrightness(),
+);
+
+final systemBarsProvider = Provider<SystemBars>(
+  (ref) => const PlatformSystemBars(),
 );
 
 final backupSaverProvider = Provider<BackupSaver>(

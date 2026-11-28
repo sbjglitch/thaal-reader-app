@@ -49,9 +49,9 @@ void main() {
   }
 
   test(
-    'schema version 1 creates the six tables and documented indexes',
+    'schema version 2 creates the six tables and documented indexes',
     () async {
-      expect(db.schemaVersion, 1);
+      expect(db.schemaVersion, 2);
       expect(await names('table'), [
         'bookmarks',
         'books',
@@ -123,6 +123,21 @@ void main() {
       'INSERT INTO books (id, title, format, file_path, file_size_bytes, '
       'file_checksum, added_at, updated_at) VALUES '
       "('h', 'H', 'epub', 'books/h/p.epub', 1, '$sampleChecksum', 1, 1)",
+    );
+    for (final style in PdfDarkStyle.values) {
+      await insertRawBook({
+        'id': 'd-${style.wireName}',
+        'file_path': 'books/d-${style.wireName}/publication.pdf',
+        'pdf_dark_style': style.wireName,
+      });
+    }
+    await expectLater(
+      insertRawBook({
+        'id': 'd-bad',
+        'file_path': 'books/d-bad/publication.pdf',
+        'pdf_dark_style': 'neon',
+      }),
+      throwsA(isA<Exception>()),
     );
     for (final color in HighlightColor.values) {
       await db.customStatement(

@@ -199,11 +199,21 @@ publication file.
                                                              metadata not
                                                              represented by
                                                              columns
+
+  `pdf_dark_style`    TEXT                                No `invert` or
+                                                             `keepColors`;
+                                                             default
+                                                             `invert`. How a
+                                                             PDF looks in the
+                                                             dark PDF theme
+                                                             (version 2)
   ---------------------------------------------------------------------------
 
 **Constraints** - `title` must not be empty after trimming. - `format`
 must be one of `epub`, `pdf`. - `reading_status` must be one of
-`unread`, `reading`, `finished`. - `file_size_bytes` must be positive. -
+`unread`, `reading`, `finished`. - `pdf_dark_style` must be one of
+`invert`, `keepColors` (a column CHECK, because the column was added by
+`ALTER TABLE`). - `file_size_bytes` must be positive. -
 `file_checksum` must contain a SHA-256 digest. - `file_path` must be a
 relative path and must not contain path traversal segments. -
 `file_path` should be unique while a publication is in the library. -
@@ -643,6 +653,14 @@ MigrationStrategy get migration => MigrationStrategy(
 Do not add empty migration branches for future versions. Add a migration
 only when the schema actually changes.
 
+### Version 2 (12 Nov 2026)
+
+Adds `books.pdf_dark_style` (TEXT NOT NULL DEFAULT `'invert'`, CHECK
+`IN ('invert', 'keepColors')`) with `ALTER TABLE ... ADD COLUMN`, so
+every existing book gets `invert`. Nothing else changes and no data is
+rewritten. Setting it does not change `updated_at`: it is a reading
+setting, not a library edit.
+
 ### Schema snapshots
 
 Each released schema version is exported to `drift_schemas/` (for example
@@ -654,7 +672,15 @@ dart run drift_dev schema dump lib/data/database/app_database.dart drift_schemas
 ```
 
 Migration tests for version *n* start from the snapshot of each earlier
-version. Version 1 has no earlier version, so no migration test exists yet.
+version. Test helpers are generated from the snapshots with:
+
+``` bash
+dart run drift_dev schema generate drift_schemas/ test/data/database/generated_migrations/
+```
+
+`test/data/database/migration_test.dart` migrates a version 1 database
+to version 2, checks the result matches a fresh version 2 schema, and
+checks that existing rows keep their data and get the default.
 
 ## 11. Backup and restore mapping
 

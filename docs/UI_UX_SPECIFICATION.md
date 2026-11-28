@@ -154,24 +154,27 @@ The first UI is a foundation, not a permanent visual identity.
 
 ### 3.3 Colour tokens
 
-Use semantic tokens rather than assigning raw colours directly inside feature widgets. The values below are starting points and should be checked for contrast in the implemented UI.
+Use semantic tokens rather than assigning raw colours directly inside feature widgets.
+
+The palette is warm paper and ink, from the library design (Paper file, "01 Library" artboard, 11 Nov 2026), applied to the whole app. It replaces the earlier neutral grey palette; the illustrations in §3.1 and §3.2 show the original direction and are kept for history.
 
 | Token | Light theme | Dark theme | Usage |
 |---|---|---|---|
-| `background` | `#FFFFFF` | `#121416` | Main app background |
-| `surface` | `#F7F7F5` | `#1B1E21` | Secondary surfaces |
-| `surfaceElevated` | `#FFFFFF` | `#24282C` | Sheets, menus, dialogs |
-| `textPrimary` | `#17191C` | `#F3F4F4` | Main text |
-| `textSecondary` | `#666C72` | `#A4A9AE` | Metadata and supporting text |
-| `textTertiary` | `#858B91` | `#7F878E` | Hints and low-emphasis labels |
-| `border` | `#E7E9EB` | `#30353A` | Dividers and outlines |
-| `accent` | `#303943` | `#D9E0E5` | Primary action and selected states |
-| `onAccent` | `#FFFFFF` | `#17191C` | Text/icons on accent |
-| `success` | `#287A52` | `#75C69A` | Successful operations |
-| `warning` | `#98651A` | `#E8B967` | Warnings |
-| `danger` | `#B33B3B` | `#F08B8B` | Destructive/error states |
+| `background` | `#F8F4EB` | `#1A1512` | Main app background (paper) |
+| `surface` | `#EFEAE0` | `#241E1A` | Secondary surfaces, search field |
+| `surfaceElevated` | `#FFFCF6` | `#2C2520` | Sheets, menus, dialogs, bottom navigation |
+| `textPrimary` | `#2A211D` | `#F4EBDD` | Main text (ink) |
+| `textSecondary` | `#6E665D` | `#B9AE9F` | Metadata and supporting text |
+| `textTertiary` | `#7D746A` | `#958A7D` | Hints and low-emphasis labels |
+| `border` | `#D7D0C2` | `#3D352F` | Dividers and outlines |
+| `accent` | `#2A211D` | `#F4EBDD` | Primary action and selected states |
+| `onAccent` | `#F8F4EB` | `#2A211D` | Text/icons on accent |
+| `accentWarm` | `#CB795E` | `#D98B70` | Decorative only: the selected tab's pill (at 22%) and the filters-on badge |
+| `success` | `#2F7350` | `#7CC79E` | Successful operations |
+| `warning` | `#8C5A14` | `#E5B868` | Warnings |
+| `danger` | `#A8372F` | `#EE8C80` | Destructive/error states |
 
-The accent is intentionally neutral. A stronger brand colour can be introduced later by changing the token values, not individual components.
+Text tokens keep at least 4.5:1 on `background` (secondary is 5.1:1 in light), except `textTertiary`, which is for hints only. `accentWarm` never carries text or is the only cue for a state.
 
 ### 3.4 Reader page colours
 
@@ -185,7 +188,7 @@ Initial reader themes:
 - **Sepia:** warm paper background (`#F4ECD8`) with brown text (`#5B4636`).
 - **Twilight:** dim blue-grey background (`#2A2D36`) with warm grey text (`#CFCAC0`), softer than dark for low light.
 
-Light and dark use the app's `background` and `textPrimary` tokens; sepia and twilight have fixed colours that do not change with the app theme. Every reading theme keeps text contrast of at least 7:1. Reading themes apply to EPUB only; the PDF engine draws pages as they are.
+Light and dark use the app's `background` and `textPrimary` tokens, so they took on the warm paper and ink with the palette change; sepia and twilight have fixed colours that do not change with the app theme. Every reading theme keeps text contrast of at least 7:1. Reading themes apply to EPUB only; the PDF engine draws pages as they are.
 
 In reader settings, themes are shown as chips with a small swatch of the page and text colours, and a text label so colour is never the only cue.
 
@@ -199,7 +202,7 @@ Recommended starting point:
 
 | Style | Size | Weight | Usage |
 |---|---:|---|---|
-| Display | 28 | Semibold | Rare large screen title |
+| Display | 34 | Semibold | Tab screen titles (Library, Collections, …) |
 | Heading 1 | 24 | Semibold | Screen title |
 | Heading 2 | 20 | Semibold | Section title |
 | Heading 3 | 16 | Semibold | Book title / dialog title |
@@ -210,8 +213,9 @@ Recommended starting point:
 
 Guidelines:
 
-- Prefer the platform's familiar system font initially.
-- Avoid adding custom fonts until there is a clear product reason.
+- Display, Heading 1 and Heading 2 use **Fraunces** (a serif); everything else uses **Inter**. Both are bundled in the app as variable fonts (`assets/fonts/`), under the SIL Open Font License, which is shown under Settings → Open-source licences. Nothing is fetched at run time.
+- Fraunces' optical size follows the font size, so small titles get sturdier strokes. Display is tightened by −2% letter spacing.
+- The drawn book covers (§8) also set their title in Fraunces.
 - Use a dedicated typography token file.
 - Support system text scaling in app UI.
 - Keep metadata visibly secondary without making it too faint.
@@ -236,7 +240,7 @@ Use a 4-point base spacing system.
 | `space40` | 40 |
 | `space48` | 48 |
 
-Use 16–24 px as the usual screen-edge spacing, adjusted for platform safe areas and device width.
+Use 16–24 px as the usual screen-edge spacing, adjusted for platform safe areas and device width. As built, `screenEdge` is 16, following the library design.
 
 ### Radius scale
 
@@ -317,6 +321,19 @@ The screen definitions below describe required content and behaviour, not pixel-
 - Filter by reading status.
 - Overflow menu: edit metadata if supported, add to collection, remove from library.
 
+**As built (library redesign, 11 Nov 2026):**
+
+- A large Fraunces "Library" title with a dark pill Import button (+) at the right. The other tabs use the same large title.
+- One row of controls under it: a search icon at the left that opens into a search field (with a close button that clears it; it stays open while it holds a query), then sort and filter, and the list/grid switch at the right.
+- The grid is the default layout; the user's choice is remembered. Columns fill the width at about 110 px or more each, at least two.
+- Each grid cell is the book's cover (2:3), then a status line ("Not started", "43% read", "Reading", "Finished", or "File missing" in the warning colour) and a menu button. The title and author are on the cover; the whole cover is one button that announces the title, format, author and status.
+- The list layout keeps its rows (small cover, title, format and author, status).
+- The bottom navigation sits on `surfaceElevated` with drawn line icons; the selected tab has a soft `accentWarm` pill and every label stays in ink.
+
+**Editing a book (as built, 12 Nov 2026):** "Edit details" in the book's menu and on its details screen opens a full-screen form with the title (required), one field per author with Add and Remove, and the language. Language is picked from a searchable list of common languages (English and native names, e.g. "Malayalam · മലയാളം") with "Not set"; it is stored as a language code. A more specific tag from the book (`en-US`) or one not in the list is shown and kept unless another language is picked. Save is enabled once something changed; leaving with unsaved changes asks "Discard changes?". Only these three fields change; the file, cover and reading data are untouched.
+
+**Changing a cover (as built, 12 Nov 2026):** "Change cover" in the book's menu and under the authors on its details screen opens a sheet with "Choose an image" (the system photo picker, one image), "Use a page from the PDF" (PDF only, when the file is available), and "Remove custom cover" once a custom cover is set ("Go back to the title cover" for PDF, "Go back to the book’s own cover" for EPUB, which extracts it again from the file). The page chooser shows one drawn page at a time with previous/next buttons, "Page X of N", a slider for longer PDFs and "Use page N". Images over 32 MB are refused; covers are stored as PNG up to 1200 px on the longest side. A short progress dialog runs while the cover is written, then "Cover updated." or "Custom cover removed."; on any failure the old cover stays and the message says so. Password-protected PDFs explain that their pages cannot be used. Backups store whatever cover is current, so after a restore a custom cover counts as the book's own and cannot be removed.
+
 **Keep minimal:**
 
 - Do not show every metadata field in the library.
@@ -367,6 +384,29 @@ The screen definitions below describe required content and behaviour, not pixel-
 - A compact top bar appears when controls are visible.
 - A compact bottom control area contains progress/navigation access.
 - Controls can be shown or hidden with a tap, according to the reader engine's interaction model.
+- The book opens with the controls hidden, so nothing covers the first
+  lines of the page; a tap in the middle of the page shows them, with the
+  page zoomed out (page overview, below).
+- The status bar is hidden while reading and comes back with the
+  controls (the user's request, 12 Nov 2026); the navigation gesture
+  bar stays. The page keeps its size either way, so the book is not
+  laid out again: it uses the status bar's strip, except where a camera
+  cutout reaches down from the top, and when the status bar shows it
+  sits over the top bar's area. Leaving the book brings it back.
+- A dim footer under the page shows progress while reading (the user's
+  request, 12 Nov 2026): "34% · Page 12 of 240" for PDF and "34% · Loc
+  312 of 1,480" for EPUB, in the page's text colour at 45%, small
+  (label size, not scaled with system text: the bottom bar shows the
+  same, larger). EPUB uses Readium's location number, which stays with
+  the text at any size (the user's choice over pages, which change with
+  text size). Until the page or location is known, only the percentage
+  shows. The app keeps a 28-point strip for it under the page, so it
+  never covers text; it stays still while the page turns and fades out
+  when the controls show, the page keeping its size.
+- The bars take the reading theme's page and text colours (sepia,
+  twilight and so on), and the status bar and gesture areas around the
+  page use the page colour, so the screen reads as one surface. PDF keeps
+  the app's colours, because PDF pages have no reading theme.
 
 **Top controls:**
 
@@ -403,6 +443,81 @@ The screen definitions below describe required content and behaviour, not pixel-
 - Offer highlight and note actions only when supported.
 - Keep selection actions contextual rather than permanently visible.
 
+**Turning pages (EPUB and PDF, paginated layouts; as built, phases E1 and E3):**
+
+- A sideways swipe or flick turns the page: towards the left for the
+  next page, towards the right for the previous one.
+- A tap near the left or right side turns back or forward and hides the
+  controls. The strips are the engine's own for EPUB (30% of the width
+  at each side, at least 80 points) and 70 points for PDF. Because the
+  app takes these taps, links and highlights inside the strips cannot
+  be tapped (the user's choice, 12 Nov 2026); the middle of the page
+  works as before, and a tap there shows or hides the controls.
+- The app animates the turn itself: it lays a picture of the page over
+  the reader, lets the engine turn underneath, and slides the picture
+  out as the new page slides in, once the engine reports the new page.
+  The bottom bar's arrows turn the same way.
+- A sideways drag moves the page with the finger (phase E3), in reading
+  mode and in the page overview. Let go past a quarter of the width, or
+  with a quick flick towards the turn, and the page finishes turning;
+  otherwise it slides back. While the finger is down, the incoming page
+  is a picture of it when one is known (a PDF page, or an EPUB page seen
+  in this session) and a blank page in the reading colours otherwise.
+  PDF pages either side of the one shown are drawn ahead, so a tap or
+  drag shows the right page under the turn at once.
+  A drag that starts while a page is still turning turns the page once
+  that turn ends, if let go far enough.
+- EPUB: only a drag that starts moving within a quarter of a second
+  turns the page, so a finger held still still selects text. While text
+  is selected, drags and taps go to the selection; the next tap ends it.
+- Scrolling layouts move with the engine and are not animated, and with
+  system animations turned off the engine turns on its own.
+- "Page turn animation" (phase E6) chooses how the page moves: Slide
+  (the default), Cover, Curl or None. One setting for EPUB and PDF,
+  shown in the reading settings under "Page turning" when it is set to
+  Pages, and backed up. None replaces the page without moving it, once
+  the new page is ready; a drag then turns the page when let go, as a
+  swipe. The page overview slides its cards whatever is chosen.
+- Cover (phase E4): going forward, the page slides off over the next one, which
+  stays still; going back, the previous page slides in over the current
+  one. The moving page casts a soft shadow on the page below (the page's
+  text colour, faint, on light pages; a deeper shade of the page on dark
+  ones). It follows the finger the same way. The page overview always
+  slides its cards.
+- Page curl (phase E5):
+  going forward, the page rolls up from its right edge and away,
+  showing its back (the paper, with the print showing through faintly),
+  shaded along the roll and casting a soft shadow on the next page.
+  Going back, the previous page unrolls over the current one. A PDF
+  page (drawn ahead) unrolls at once; otherwise it needs a picture of
+  that page, so a tap waits until the engine shows it, and a drag
+  unrolls plain paper until then. It follows the finger the same
+  way. The page overview always slides its cards. Where the curl cannot
+  be drawn, Cover is used instead.
+
+**Page overview (EPUB and PDF, paginated layouts; as built, phase E2):**
+
+- The controls and the overview come together: a tap in the middle of
+  the page zooms it out to a card between the top and bottom bars, with
+  the pages before and after it at the sides; a tap on the card zooms
+  back in and hides the bars. Scrolling layouts show the bars over the
+  page as before.
+- A swipe or a tap on a side card moves one page; the cards slide at
+  once and the middle card becomes the live page when the engine has
+  turned. Links and highlights cannot be tapped in the overview.
+- PDF side cards show the real pages, drawn by Android's PDF renderer
+  (the same drawing as "Use a page from the PDF") through the PDF theme's
+  colour filter. EPUB side cards show pages seen earlier in this
+  session (small pictures kept in memory only); pages not seen yet are
+  blank cards in the page colour, because the engine draws only the
+  page it shows.
+- While the scrubber is dragged, the middle card shows where it would
+  open: the PDF page, or the percentage on a blank EPUB page. Once the
+  place has changed, a pin above the slider, at the place where the
+  overview opened, goes back there ("Back to page 12 of 40").
+- Colours: cards in the page colour on a slightly darker (or, on dark
+  pages, lighter) surround, with a thin edge.
+
 **Reader controls should not:**
 
 - Permanently occupy large portions of the reading area.
@@ -427,12 +542,18 @@ Use the same overall reader shell as EPUB where possible, but adapt controls to 
 
 Do not show EPUB-only controls such as chapter typography settings on PDF unless the engine supports an equivalent behaviour.
 
+The settings button shows a text icon ("Tt") for EPUB and a tune icon for
+PDF, whose settings are about pages rather than text.
+
 ### 7.5 Table of contents
 
 **Purpose:** Navigate within a publication.
 
 - Present a clear hierarchical list where the publication provides nested sections.
 - Highlight the current section when the engine provides reliable location data.
+  As built: the engine reports the current chapter by title, so the first
+  entry with that title is marked (bold, a tinted row and "Reading") and
+  scrolled into view.
 - Tapping a section navigates to that location and closes the TOC surface.
 - Handle publications with no usable TOC with a clear empty state.
 
@@ -448,8 +569,22 @@ For EPUB, show only options supported by the engine, such as:
 - Font size.
 - Font family, if supported.
 - Line spacing.
-- Margins.
+- Margins: "Side margins" (a percentage of the engine's default) and,
+  separately, "Top and bottom margins" ("None" up to 64, in steps of 8).
+  Top and bottom margins are space the app leaves above and below the
+  page in the page colour, because the engine has no such setting
+  (added 12 Nov 2026 after user feedback). Changing either reflows the
+  book once, when the slider is released. Known limitation: because top
+  and bottom margins resize the engine's view, the engine re-paginates
+  from its saved place and can land one page later (emulator, 12 Nov
+  2026); jumping back to the saved place afterwards lands on the same
+  page, so the app does not try.
 - Text alignment, if supported.
+
+For both formats:
+
+- Page turn animation: Slide, Cover, Curl or None, shown when pages
+  turn (not when scrolling); see §7.3, turning pages.
 
 For both formats, where the platform allows it (Android; iOS deferred):
 
@@ -457,16 +592,39 @@ For both formats, where the platform allows it (Android; iOS deferred):
   "Match system brightness" switch, on by default. The slider changes
   the screen as it is dragged and turns the switch off. The level
   applies only while a book is open; elsewhere the system decides. It
-  is remembered on this device and not backed up.
+  is remembered on this device and not backed up. While the system
+  decides, the slider is shown muted and its value reads "Auto";
+  otherwise the chosen percentage is shown.
 
 For PDF, show only supported viewing options, such as:
 
+- Theme: Light (the pages as published) or Dark (added 12 Nov 2026).
+  Dark recolours the engine's view in the app, so the page, the area
+  around it and the reader bars turn black. Under Dark, "Pictures in
+  this book" offers "Invert all" (every colour inverted) and "Keep
+  colours" (lightness inverted, hues kept: pictures keep their colours
+  but their light and dark parts swap), with a one-line explanation of
+  the selected one. Text and pictures cannot be told apart on a rendered
+  page, so no option leaves pictures untouched. The theme applies to all
+  PDFs; the picture choice is saved with each book.
+- Crop margins (added 27 Nov 2026; Pages layout only, on by default,
+  hidden where the app cannot draw PDF pages): "Trims the blank border
+  around the text, so it fills the screen." The page is shown cropped
+  to its print, the same size on every page and never cutting print
+  off (READER_ENGINE_SPECIFICATION.md §8.4). While it is on, Page fit is
+  hidden, since a cropped page is always shown whole. Known limitation,
+  accepted for now: links in the PDF do nothing while it is on.
 - Page fit mode.
-- Zoom controls.
+- Zoom: no controls; a pinch zooms the page. With margins cropped the
+  zoom is the app's: up to 5 times, sharp once the page is still, moved
+  with one finger while zoomed in (page turns are off then), and reset
+  on the next page, the overview or a pinch back to normal size.
 - Page layout options, if supported.
 
 **UX requirements:**
 
+- The settings sheet opens at half height over the undimmed page, so a
+  change can be seen while choosing; it can be dragged up for the rest.
 - Group related settings.
 - Use sliders for continuous values and clear selectable rows for discrete options.
 - Apply changes promptly where supported.
@@ -504,6 +662,26 @@ Empty state should explain how to create a bookmark while reading.
 - An empty collection should have a simple empty state.
 
 Do not introduce complex nested folders or tags in the MVP.
+
+As built:
+
+- **Collections tab:** rows show the name and "N books", ordered by name; a
+  row's overflow menu has Rename and Delete. The app bar and the empty state
+  both offer **New collection**, which asks for a name (required, trimmed,
+  up to 80 characters; duplicates are allowed).
+- **Collection screen:** opened by tapping a row. The title is the collection
+  name; the app bar has **Add books** and an overflow with Rename and Delete.
+  Books are listed with the library row component, in the order they were
+  added. The empty state offers Add books.
+- **Add books** opens a tall sheet with a search field (title or author) and
+  a checkbox per library book.
+- **Book actions** gain **Add to collection…**, a sheet with a checkbox per
+  collection (a book can be in several) and a New collection row that also
+  adds the book. On a collection screen they also offer **Remove from this
+  collection**, confirmed by a snackbar with Undo rather than a dialog,
+  because the book stays in the library.
+- Deleting a collection asks for confirmation and states that its books stay
+  in the library. Membership changes save immediately.
 
 ### 7.9 Annotations screen
 
@@ -553,6 +731,10 @@ Suggested sections:
 - App version.
 - Open-source licences or acknowledgements where applicable.
 
+As built, About shows the version and build number, a one-line privacy
+note (offline, no accounts, data stays on the device unless a backup is
+saved), and "Open-source licences", which opens Flutter's licence page.
+
 Do not add account, cloud sync, subscription, or notification settings to the MVP.
 
 ### 7.11 Backup and restore screens
@@ -593,7 +775,7 @@ Suggested initial components:
 | `IconButton` | Standard icon action with accessible label |
 | `SearchField` | Library and in-publication search entry |
 | `BookListItem` | Compact book row |
-| `BookCover` | Cover image with fallback |
+| `BookCover` | The publication's cover image or a drawn cover, shaped as a book (see below) |
 | `SectionHeader` | Section title and optional action |
 | `EmptyState` | Empty library/collection/bookmark states |
 | `ErrorState` | Recoverable error presentation |
@@ -601,6 +783,8 @@ Suggested initial components:
 | `AppBottomSheet` | Standard contextual sheet |
 | `AppDialog` | Short confirmation and decision dialogs |
 | `ProgressIndicator` | Reading/import/backup progress where relevant |
+
+`BookCover`, as built: rounded corners (5), a darker spine on the left, and a soft shadow. Without a cover image it draws one in one of six cloth colours (butter, linen, ink, moss, umber, slate), picked from the book's id so a book always gets the same colour. When it is 80 px wide or more it shows the title (Fraunces), the first author and, for PDF, a small "PDF" tag; smaller covers are plain. Cover text keeps its size under large system text because the title is shown and announced elsewhere.
 
 Avoid building a generic component for every small layout. Extract components when they are reused or have a meaningful interaction contract.
 
@@ -662,7 +846,8 @@ Keep motion subtle and functional:
 - Short fades for lightweight state transitions.
 - Standard platform navigation transitions.
 - Small progress transitions where they improve comprehension.
-- No decorative animated backgrounds or elaborate page transitions in the MVP.
+- No decorative animated backgrounds. Page turns are animated by the app
+  (§7.3, turning pages; the user's request, 12 Nov 2026).
 - Respect system reduced-motion preferences where applicable.
 
 ### Haptics
@@ -784,8 +969,8 @@ A screen or interaction is ready when:
 
 Use this as a lightweight review checklist during implementation:
 
-- [ ] White theme uses a clean white/near-white canvas.
-- [ ] Dark theme uses deep charcoal rather than harsh pure black everywhere.
+- [ ] Light theme uses a warm paper canvas, not pure white.
+- [ ] Dark theme uses deep warm brown-black rather than harsh pure black everywhere.
 - [ ] Text hierarchy is clear and restrained.
 - [ ] Primary actions are visually obvious without being oversized.
 - [ ] Secondary actions are quiet and discoverable.

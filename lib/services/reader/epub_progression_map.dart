@@ -77,6 +77,9 @@ final class EpubProgressionMap {
 
   int get resourceCount => _positions.length;
 
+  /// Readium's positions in the whole book: the last location number.
+  int get total => _total;
+
   /// The resource index and the progression within that resource for a
   /// whole-book [progression]: each resource covers a share of the book in
   /// proportion to its positions, and the point within it is continuous, so

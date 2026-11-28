@@ -147,6 +147,7 @@ BackupContents parseBackupContents(
         metadataJson: json['metadata'] == null
             ? null
             : jsonEncode(json['metadata']),
+        pdfDarkStyle: _pdfDarkStyle(json),
       ),
     );
     bookRecords.add(
@@ -417,6 +418,19 @@ String _string(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is! String) throw _invalid('$key must be a string');
   return value;
+}
+
+/// Added after the first backups: a missing value, or one from a newer
+/// build that this build does not know, falls back to the default rather
+/// than rejecting the backup (BACKUP_FORMAT.md §4).
+PdfDarkStyle _pdfDarkStyle(Map<String, Object?> json) {
+  final value = _optionalString(json, 'pdfDarkStyle');
+  if (value == null) return PdfDarkStyle.invertAll;
+  try {
+    return parseWireEnum(PdfDarkStyle.values, value);
+  } on FormatException {
+    return PdfDarkStyle.invertAll;
+  }
 }
 
 String? _optionalString(Map<String, Object?> json, String key) {

@@ -2,7 +2,8 @@ import 'package:drift/drift.dart';
 
 import 'converters.dart';
 
-// Table definitions for schema version 1 (DATABASE_SCHEMA.md §5–6).
+// Table definitions for schema version 2 (DATABASE_SCHEMA.md §5–6).
+// Version 2 added `books.pdf_dark_style`.
 //
 // Timestamps are UTC epoch milliseconds stored as INTEGER. Enum and JSON
 // columns use converters from converters.dart. CHECK constraints mirror the
@@ -39,6 +40,15 @@ class Books extends Table {
   IntColumn get lastOpenedAt => integer().nullable()();
   IntColumn get updatedAt => integer()();
   TextColumn get metadataJson => text().nullable()();
+
+  /// Added in version 2 with ALTER TABLE, so its CHECK is on the column
+  /// (a table constraint would need the table rebuilt). Drift reads the
+  /// self-reference statically; it is never called at run time.
+  TextColumn get pdfDarkStyle => text()
+      .withDefault(const Constant('invert'))
+      // ignore: recursive_getters
+      .check(pdfDarkStyle.isIn(const ['invert', 'keepColors']))
+      .map(pdfDarkStyleConverter)();
 
   @override
   Set<Column> get primaryKey => {id};

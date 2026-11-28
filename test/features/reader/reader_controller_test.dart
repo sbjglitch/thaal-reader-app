@@ -464,6 +464,34 @@ void main() {
     });
   });
 
+  group('dark PDF style', () {
+    test('is saved with the book and shown at once', () async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+
+      expect(await controller().setPdfDarkStyle(PdfDarkStyle.keepColors), true);
+      final state = subscription.read() as ReaderOpen;
+      expect(state.book.pdfDarkStyle, PdfDarkStyle.keepColors);
+      final book = await DriftBookRepository(db).getBook('book-1');
+      expect(book!.pdfDarkStyle, PdfDarkStyle.keepColors);
+      // A reading setting, not a library edit.
+      expect(book.updatedAt, sampleBook().updatedAt);
+    });
+
+    test('a failed save changes nothing', () async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+      await DriftBookRepository(db).removeBook('book-1');
+
+      expect(
+        await controller().setPdfDarkStyle(PdfDarkStyle.keepColors),
+        false,
+      );
+      final state = subscription.read() as ReaderOpen;
+      expect(state.book.pdfDarkStyle, PdfDarkStyle.invertAll);
+    });
+  });
+
   test('reaching the end marks the book finished', () async {
     await addBook();
     await start();

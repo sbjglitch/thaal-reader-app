@@ -8,6 +8,7 @@ import 'package:thaal/data/repositories/drift_bookmark_repository.dart';
 import 'package:thaal/data/repositories/drift_collection_repository.dart';
 import 'package:thaal/data/repositories/drift_highlight_repository.dart';
 import 'package:thaal/data/repositories/drift_reading_progress_repository.dart';
+import 'package:thaal/domain/entities/book.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
 import 'package:thaal/domain/entities/managed_path.dart';
@@ -138,6 +139,107 @@ void main() {
       expect(stored.authors, ['Solo']);
       expect(stored.readingStatus, ReadingStatus.finished);
       expect(stored.updatedAt, later);
+    });
+
+    test('stores the dark PDF style without touching updatedAt', () async {
+      await books.addBook(sampleBook());
+      expect(
+        (await books.getBook('book-1'))!.pdfDarkStyle,
+        PdfDarkStyle.invertAll,
+      );
+
+      await books.updatePdfDarkStyle('book-1', PdfDarkStyle.keepColors);
+      final stored = (await books.getBook('book-1'))!;
+      expect(stored.pdfDarkStyle, PdfDarkStyle.keepColors);
+      expect(stored.updatedAt, sampleBook().updatedAt);
+      expect(
+        books.updatePdfDarkStyle('missing', PdfDarkStyle.invertAll),
+        throwsDatabaseError(DatabaseErrorKind.notFound),
+      );
+    });
+
+    test('sets and clears the cover path', () async {
+      await books.addBook(sampleBook());
+      final cover = ManagedPath.join(['books', 'book-1', 'custom-cover-1.png']);
+
+      await books.updateCoverPath('book-1', cover);
+      final stored = (await books.getBook('book-1'))!;
+      expect(stored.coverPath, cover);
+      expect(stored.title, 'Sample Book');
+      expect(stored.updatedAt, later);
+
+      await books.updateCoverPath('book-1', null);
+      expect((await books.getBook('book-1'))!.coverPath, isNull);
+      expect(
+        books.updateCoverPath('missing', null),
+        throwsDatabaseError(DatabaseErrorKind.notFound),
+      );
+    });
+
+    test('updates only the editable details', () async {
+      final original = Book(
+        id: 'book-1',
+        title: 'Original',
+        authors: const ['A. Author'],
+        language: 'en-US',
+        publisher: 'Press',
+        format: PublicationFormat.epub,
+        filePath: sampleBook().filePath,
+        coverPath: ManagedPath.join(['books', 'book-1', 'cover.png']),
+        fileSizeBytes: 1024,
+        fileChecksum: sampleChecksum,
+        addedAt: fixedTime,
+        updatedAt: fixedTime,
+      );
+      await books.addBook(original);
+      await books.updateBookDetails(
+        'book-1',
+        title: '  Renamed  ',
+        authors: [' First ', '', '  ', 'Second'],
+        language: 'ml',
+      );
+
+      final stored = (await books.getBook('book-1'))!;
+      expect(stored.title, 'Renamed');
+      expect(stored.authors, ['First', 'Second']);
+      expect(stored.language, 'ml');
+      expect(stored.updatedAt, later);
+      expect(stored.publisher, 'Press');
+      expect(stored.coverPath, original.coverPath);
+      expect(stored.readingStatus, original.readingStatus);
+
+      await books.updateBookDetails(
+        'book-1',
+        title: 'Renamed',
+        authors: const [],
+        language: '  ',
+      );
+      final cleared = (await books.getBook('book-1'))!;
+      expect(cleared.authors, isEmpty);
+      expect(cleared.language, isNull);
+    });
+
+    test('editing rejects an empty title and unknown books', () async {
+      await books.addBook(sampleBook());
+      expect(
+        () => books.updateBookDetails(
+          'book-1',
+          title: '   ',
+          authors: const [],
+          language: null,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        books.updateBookDetails(
+          'missing',
+          title: 'Title',
+          authors: const [],
+          language: null,
+        ),
+        throwsDatabaseError(DatabaseErrorKind.notFound),
+      );
+      expect((await books.getBook('book-1'))!.title, 'Sample Book');
     });
 
     test('updating a missing book reports notFound', () {
@@ -391,6 +493,46 @@ void main() {
         expect(await books.watchBooks().first, hasLength(2));
       },
     );
+
+    test('summaries count books, including empty collections', () async {
+      await collections.createCollection(collection('1', 'Shelf'));
+      await collections.createCollection(collection('2', 'empty'));
+      await collections.addBookToCollection('1', 'a');
+      await collections.addBookToCollection('1', 'b');
+
+      final summaries = await collections.watchCollectionSummaries().first;
+      expect(summaries.map((s) => (s.collection.name, s.bookCount)), [
+        ('empty', 0),
+        ('Shelf', 2),
+      ]);
+
+      // Removing a book from the library updates the count.
+      await books.removeBook('a');
+      expect(
+        (await collections.watchCollectionSummaries().first)
+            .firstWhere((s) => s.collection.id == '1')
+            .bookCount,
+        1,
+      );
+    });
+
+    test('lists the collections a book is in', () async {
+      await collections.createCollection(collection('1', 'One'));
+      await collections.createCollection(collection('2', 'Two'));
+      await collections.addBookToCollection('1', 'a');
+      await collections.addBookToCollection('2', 'a');
+      await collections.addBookToCollection('2', 'b');
+
+      expect(await collections.watchCollectionIdsForBook('a').first, {
+        '1',
+        '2',
+      });
+      expect(await collections.watchCollectionIdsForBook('b').first, {'2'});
+
+      await collections.deleteCollection('2');
+      expect(await collections.watchCollectionIdsForBook('a').first, {'1'});
+      expect(await collections.watchCollectionIdsForBook('b').first, isEmpty);
+    });
 
     test('membership requires an existing book and collection', () async {
       await collections.createCollection(collection('c', 'Shelf'));

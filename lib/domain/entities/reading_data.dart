@@ -105,3 +105,11 @@ final class Collection {
   final DateTime createdAt;
   final DateTime updatedAt;
 }
+
+/// A collection with the number of books in it, for the Collections tab.
+final class CollectionSummary {
+  const CollectionSummary({required this.collection, required this.bookCount});
+
+  final Collection collection;
+  final int bookCount;
+}

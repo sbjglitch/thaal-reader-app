@@ -18,28 +18,29 @@ abstract final class AppComponentThemes {
     );
   }
 
+  /// Paper-white bar; the selected tab sits on a soft terracotta pill.
+  /// Labels and icons stay in ink so every tab reads clearly.
   static NavigationBarThemeData navigationBar(
     AppColorTokens colors,
     TextTheme text,
   ) {
     return NavigationBarThemeData(
-      backgroundColor: colors.background,
+      backgroundColor: colors.surfaceElevated,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      indicatorColor: colors.surface,
+      height: 72,
+      indicatorColor: colors.accentWarm.withValues(alpha: 0.22),
+      indicatorShape: const StadiumBorder(),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => text.labelMedium?.copyWith(
-          color: states.contains(WidgetState.selected)
-              ? colors.textPrimary
-              : colors.textSecondary,
+          color: colors.textPrimary,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w600
+              : FontWeight.w500,
         ),
       ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? colors.textPrimary
-              : colors.textSecondary,
-        ),
+      iconTheme: WidgetStatePropertyAll(
+        IconThemeData(color: colors.textPrimary, size: 22),
       ),
     );
   }
@@ -104,6 +105,23 @@ abstract final class AppComponentThemes {
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.large),
         ),
+      ),
+    );
+  }
+
+  /// Sliders: a solid accent track and a clearly visible inactive track, so
+  /// the position reads on every surface.
+  static SliderThemeData slider(AppColorTokens colors, TextTheme text) {
+    return SliderThemeData(
+      activeTrackColor: colors.accent,
+      inactiveTrackColor: colors.textTertiary.withValues(alpha: 0.35),
+      thumbColor: colors.accent,
+      overlayColor: colors.accent.withValues(alpha: 0.12),
+      activeTickMarkColor: colors.onAccent.withValues(alpha: 0.6),
+      inactiveTickMarkColor: colors.textTertiary,
+      valueIndicatorColor: colors.accent,
+      valueIndicatorTextStyle: text.labelLarge?.copyWith(
+        color: colors.onAccent,
       ),
     );
   }

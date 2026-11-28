@@ -51,13 +51,21 @@ class FakePublicationReader implements PublicationReader {
     return OpenedPublication(title: 'Declared', toc: toc);
   }
 
+  /// The reader's controls switch, as the engine view would toggle it on a
+  /// tap in the middle of the page.
+  ValueNotifier<bool>? controls;
+  ValueNotifier<bool>? selecting;
+
   @override
   Widget buildView({
     LocatorEnvelope? initialLocator,
     required ValueNotifier<bool> controlsVisible,
+    ValueNotifier<bool>? selecting,
     required Widget loading,
   }) {
     builtWith = initialLocator;
+    controls = controlsVisible;
+    this.selecting = selecting;
     return const SizedBox.expand(key: Key('engine-view'));
   }
 
@@ -94,6 +102,12 @@ class FakePublicationReader implements PublicationReader {
 
   @override
   bool get supportsProgressionJump => _open && progressionJump;
+
+  int? locations;
+
+  @override
+  int? get locationCount =>
+      _open && _format == PublicationFormat.epub ? locations : null;
 
   @override
   int? get pageCount =>

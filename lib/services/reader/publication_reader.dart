@@ -39,6 +39,7 @@ final class ReaderPosition {
     required this.locator,
     this.progression,
     this.pageNumber,
+    this.location,
     this.chapterTitle,
   });
 
@@ -51,6 +52,10 @@ final class ReaderPosition {
   /// One-based page number. Set for PDF only: EPUB "pages" depend on font
   /// size and screen, so they are not stored.
   final int? pageNumber;
+
+  /// One-based location in an EPUB: Readium's position number, which
+  /// stays with the text whatever its size. Shown only, never stored.
+  final int? location;
 
   /// Title of the current chapter, when the engine reports one.
   final String? chapterTitle;
@@ -243,10 +248,13 @@ abstract interface class PublicationReader {
 
   /// The engine view for the open publication, starting at [initialLocator]
   /// when given. [controlsVisible] is toggled by a tap in the middle of the
-  /// page.
+  /// page. [selecting] is set to true when the user selects text, and back
+  /// to false when a text action is chosen; the caller clears it when a
+  /// tap ends the selection.
   Widget buildView({
     LocatorEnvelope? initialLocator,
     required ValueNotifier<bool> controlsVisible,
+    ValueNotifier<bool>? selecting,
     required Widget loading,
   });
 
@@ -267,6 +275,10 @@ abstract interface class PublicationReader {
 
   /// Number of pages of the open PDF; null for EPUB or when unknown.
   int? get pageCount;
+
+  /// Number of locations ([ReaderPosition.location]) in the open EPUB;
+  /// null for PDF or when unknown.
+  int? get locationCount;
 
   /// Moves to [progression] (0.0–1.0) of the whole publication: a page for
   /// PDF, a chapter and a point within it for EPUB. Returns false when it

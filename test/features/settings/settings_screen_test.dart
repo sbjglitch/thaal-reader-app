@@ -33,6 +33,7 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          appVersionProvider.overrideWith((ref) async => '1.2.3 (4)'),
           if (failWrites)
             appPreferencesStoreProvider.overrideWithValue(_FailingStore(prefs)),
         ],
@@ -106,6 +107,18 @@ void main() {
       appBrightnessFor(AppThemePreference.dark, Brightness.light),
       Brightness.dark,
     );
+  });
+
+  testWidgets('About shows the version and opens the licences', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Open-source licences'), 200);
+
+    expect(find.text('1.2.3 (4)'), findsOneWidget);
+    expect(find.textContaining('Reado works offline'), findsOneWidget);
+    await tester.tap(find.text('Open-source licences'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 
   testWidgets('fits a small phone with large text', (tester) async {

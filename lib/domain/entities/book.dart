@@ -25,6 +25,7 @@ final class Book {
     this.lastOpenedAt,
     required this.updatedAt,
     this.metadataJson,
+    this.pdfDarkStyle = PdfDarkStyle.invertAll,
   }) : title = title.trim() {
     if (this.title.isEmpty) {
       throw ArgumentError.value(title, 'title', 'must not be empty');
@@ -69,12 +70,17 @@ final class Book {
   /// Optional source metadata not represented by columns, as JSON text.
   final String? metadataJson;
 
+  /// How this book's pages look in the dark PDF theme. Stored for every
+  /// book; it only has an effect for PDF.
+  final PdfDarkStyle pdfDarkStyle;
+
   Book copyWith({
     String? title,
     List<String>? authors,
     ReadingStatus? readingStatus,
     DateTime? lastOpenedAt,
     DateTime? updatedAt,
+    PdfDarkStyle? pdfDarkStyle,
   }) {
     return Book(
       id: id,
@@ -95,6 +101,7 @@ final class Book {
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       metadataJson: metadataJson,
+      pdfDarkStyle: pdfDarkStyle ?? this.pdfDarkStyle,
     );
   }
 }

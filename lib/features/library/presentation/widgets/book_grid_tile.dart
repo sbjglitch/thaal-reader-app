@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_color_tokens.dart';
-import '../../../../app/theme/app_spacing_tokens.dart';
+import '../../../../domain/entities/enums.dart';
 import '../../application/library_items.dart';
 import 'book_cover.dart';
-import 'book_list_item.dart' show bookStatusLine;
 
-/// Grid cell: cover, title, author and status. Long-press (or the overflow
-/// button) opens book actions.
+/// Grid cell (UI/UX §7.1): the cover, then a short status ("12% read") and
+/// a menu button for book actions. The title is on the cover, or in the
+/// publication's own cover image; it is announced with the cover.
 class BookGridTile extends StatelessWidget {
   const BookGridTile({
     super.key,
@@ -20,75 +20,90 @@ class BookGridTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onMore;
 
+  /// Space between the cover and the status row.
+  static const double gap = 6;
+
+  /// Height of the status row at the current text size.
+  static double statusHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(16).clamp(32, double.infinity);
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final colors = context.colorTokens;
     final book = item.book;
-    final status = bookStatusLine(item, colors);
+    final (status, warn) = gridStatus(item);
+    final details = [
+      book.format.wireName.toUpperCase(),
+      if (book.authors.isNotEmpty) book.authors.first,
+    ].join(', ');
 
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onMore,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Center(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              label: '${book.title}, $details, $status',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: onTap,
+                onLongPress: onMore,
                 child: BookCover(
-                  format: book.format,
+                  book: book,
                   file: item.coverFile,
-                  width: constraints.maxWidth,
-                  height: constraints.maxHeight,
+                  width: width,
+                  height: width * 1.5,
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.space8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        book.title,
-                        style: text.titleSmall,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+            const SizedBox(height: gap),
+            Row(
+              children: [
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: warn ? colors.warning : colors.textSecondary,
                       ),
-                      Text(
-                        [
-                          book.format.wireName.toUpperCase(),
-                          if (book.authors.isNotEmpty) book.authors.first,
-                        ].join(' · '),
-                        style: text.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              SizedBox.square(
-                dimension: 32,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 20,
-                  tooltip: 'More actions for ${book.title}',
-                  icon: const Icon(Icons.more_vert),
-                  onPressed: onMore,
+                SizedBox.square(
+                  dimension: 32,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 20,
+                    color: colors.textSecondary,
+                    tooltip: 'More actions for ${book.title}',
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: onMore,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          // Below the menu button so it can use the full cell width.
-          ?status,
-        ],
-      ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
+}
+
+/// The grid's status text and whether it is a warning: a missing file wins
+/// over the reading status.
+(String, bool) gridStatus(LibraryItem item) {
+  if (!item.fileAvailable) return ('File missing', true);
+  return switch (item.book.readingStatus) {
+    ReadingStatus.unread => ('Not started', false),
+    ReadingStatus.reading => switch (item.progression) {
+      final progression? => ('${(progression * 100).round()}% read', false),
+      null => ('Reading', false),
+    },
+    ReadingStatus.finished => ('Finished', false),
+  };
 }

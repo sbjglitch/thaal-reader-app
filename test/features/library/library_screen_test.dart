@@ -9,6 +9,7 @@ import 'package:thaal/app/theme/app_theme.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/features/library/application/library_items.dart';
 import 'package:thaal/features/library/presentation/library_screen.dart';
+import 'package:thaal/features/library/presentation/widgets/book_grid_tile.dart';
 import 'package:thaal/services/import/document_picker.dart';
 import 'package:thaal/services/import/import_service.dart';
 
@@ -74,6 +75,7 @@ void main() {
   testWidgets('lists books and marks missing files', (tester) async {
     await pump(
       tester,
+      preferences: {'library.layout': 'list'},
       () => Stream.value([
         LibraryItem(book: sampleBook(title: 'Present'), fileAvailable: true),
         LibraryItem(
@@ -102,10 +104,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('Importing book…'), findsOneWidget);
-    expect(
-      tester.widget<IconButton>(find.byType(IconButton)).onPressed,
-      isNull,
+    final importButton = find.descendant(
+      of: find.byTooltip('Import books'),
+      matching: find.byType(FilledButton),
     );
+    expect(tester.widget<FilledButton>(importButton).onPressed, isNull);
 
     service.gate!.complete();
     await tester.pumpAndSettle();
@@ -199,8 +202,16 @@ void main() {
   ];
 
   testWidgets('search narrows the list and can be cleared', (tester) async {
-    await pump(tester, () => Stream.value(sampleItems()));
+    await pump(
+      tester,
+      preferences: {'library.layout': 'list'},
+      () => Stream.value(sampleItems()),
+    );
 
+    // Search starts as an icon.
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Search title or author'));
+    await tester.pump();
     await tester.enterText(find.byType(TextField), 'middle');
     await tester.pump();
     expect(find.text('Middlemarch'), findsOneWidget);
@@ -230,19 +241,42 @@ void main() {
     expect(find.byTooltip('Sort and filter, filters on'), findsOneWidget);
   });
 
-  testWidgets('grid layout is restored from preferences', (tester) async {
-    await pump(
-      tester,
-      () => Stream.value(sampleItems()),
-      preferences: {'library.layout': 'grid'},
-    );
+  testWidgets('the grid is the default layout', (tester) async {
+    await pump(tester, () => Stream.value(sampleItems()));
 
     expect(find.byType(GridView), findsOneWidget);
+    expect(find.byType(BookGridTile), findsNWidgets(2));
     await tester.tap(find.byTooltip('Show as list'));
     await tester.pump();
     expect(find.byType(GridView), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('library.layout'), 'list');
+  });
+
+  testWidgets('list layout is restored from preferences', (tester) async {
+    await pump(
+      tester,
+      () => Stream.value(sampleItems()),
+      preferences: {'library.layout': 'list'},
+    );
+
+    expect(find.byType(GridView), findsNothing);
+    expect(find.byTooltip('Show as grid'), findsOneWidget);
+  });
+
+  testWidgets('closing search clears it', (tester) async {
+    await pump(tester, () => Stream.value(sampleItems()));
+
+    await tester.tap(find.byTooltip('Search title or author'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'annual');
+    await tester.pump();
+    expect(find.byType(BookGridTile), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(BookGridTile), findsNWidgets(2));
   });
 
   testWidgets('the overflow sheet offers only working actions', (tester) async {
@@ -252,8 +286,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Details'), findsOneWidget);
+    expect(find.text('Edit details'), findsOneWidget);
+    expect(find.text('Change cover'), findsOneWidget);
     expect(find.text('Remove from library'), findsOneWidget);
-    expect(find.text('Add to collection'), findsNothing);
+    expect(find.text('Add to collection…'), findsOneWidget);
+    // On the library there is no collection to remove the book from.
+    expect(find.text('Remove from this collection'), findsNothing);
+  });
+
+  testWidgets('the sort and filter sheet spans the screen', (tester) async {
+    await pump(tester, () => Stream.value(sampleItems()));
+    await tester.tap(find.byTooltip('Sort and filter'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSize(find.byType(BottomSheet)).width,
+      tester.view.physicalSize.width / tester.view.devicePixelRatio,
+    );
   });
 
   testWidgets('grid status lines fit a phone-width cell', (tester) async {
@@ -279,12 +328,29 @@ void main() {
         item('b', ReadingStatus.finished),
         item('c', ReadingStatus.unread, file: false),
       ]),
-      preferences: {'flutter.library.layout': 'grid'},
+      preferences: {'library.layout': 'grid'},
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Reading · 27%'), findsOneWidget);
+    expect(find.text('27% read'), findsOneWidget);
+    expect(find.text('Finished'), findsOneWidget);
+    // A missing file wins over the reading status.
+    expect(find.text('File missing'), findsOneWidget);
+    expect(find.text('Not started'), findsNothing);
+    // Each cover is one button announcing the title, format and status.
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^A rather long title.*, PDF, A. Author, 27% read$'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip(
+        'More actions for A rather long title that needs two lines',
+      ),
+      findsNWidgets(3),
+    );
   });
 
   group('small phone, large text', () {
@@ -302,7 +368,11 @@ void main() {
 
     testWidgets('list layout fits', (tester) async {
       useSmallPhoneWithLargeText(tester);
-      await pump(tester, () => Stream.value(items));
+      await pump(
+        tester,
+        () => Stream.value(items),
+        preferences: {'library.layout': 'list'},
+      );
       expect(find.text('File missing'), findsOneWidget);
     });
 

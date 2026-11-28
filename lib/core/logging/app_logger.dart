@@ -60,7 +60,10 @@ class AppLogger {
   AppLogger({LogSink? sink, LogLevel? minimumLevel})
     : _sink = sink ?? _debugPrintSink,
       minimumLevel =
-          minimumLevel ?? (kDebugMode ? LogLevel.debug : LogLevel.warning);
+          minimumLevel ??
+          // Profile builds are for measuring (such as page turn timings),
+          // so they keep the debug events; release keeps warnings only.
+          (kDebugMode || kProfileMode ? LogLevel.debug : LogLevel.warning);
 
   static const int maxFieldLength = 64;
   static final RegExp _pathLike = RegExp(r'[/\\]|^[a-zA-Z][\w+.-]*:');

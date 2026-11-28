@@ -200,6 +200,17 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     requiredDuringInsert: false,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<PdfDarkStyle, String>
+  pdfDarkStyle = GeneratedColumn<String>(
+    'pdf_dark_style',
+    aliasedName,
+    false,
+    check: () => pdfDarkStyle.isIn(const ['invert', 'keepColors']),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('invert'),
+  ).withConverter<PdfDarkStyle>($BooksTable.$converterpdfDarkStyle);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     title,
@@ -219,6 +230,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     lastOpenedAt,
     updatedAt,
     metadataJson,
+    pdfDarkStyle,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -438,6 +450,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.string,
         data['${effectivePrefix}metadata_json'],
       ),
+      pdfDarkStyle: $BooksTable.$converterpdfDarkStyle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}pdf_dark_style'],
+        )!,
+      ),
     );
   }
 
@@ -452,6 +470,8 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
       publicationFormatConverter;
   static TypeConverter<ReadingStatus, String> $converterreadingStatus =
       readingStatusConverter;
+  static TypeConverter<PdfDarkStyle, String> $converterpdfDarkStyle =
+      pdfDarkStyleConverter;
 }
 
 class BookRow extends DataClass implements Insertable<BookRow> {
@@ -473,6 +493,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   final int? lastOpenedAt;
   final int updatedAt;
   final String? metadataJson;
+
+  /// Added in version 2 with ALTER TABLE, so its CHECK is on the column
+  /// (a table constraint would need the table rebuilt).
+  final PdfDarkStyle pdfDarkStyle;
   const BookRow({
     required this.id,
     required this.title,
@@ -492,6 +516,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.lastOpenedAt,
     required this.updatedAt,
     this.metadataJson,
+    required this.pdfDarkStyle,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -542,6 +567,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     if (!nullToAbsent || metadataJson != null) {
       map['metadata_json'] = Variable<String>(metadataJson);
     }
+    {
+      map['pdf_dark_style'] = Variable<String>(
+        $BooksTable.$converterpdfDarkStyle.toSql(pdfDarkStyle),
+      );
+    }
     return map;
   }
 
@@ -581,6 +611,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       metadataJson: metadataJson == null && nullToAbsent
           ? const Value.absent()
           : Value(metadataJson),
+      pdfDarkStyle: Value(pdfDarkStyle),
     );
   }
 
@@ -608,6 +639,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       lastOpenedAt: serializer.fromJson<int?>(json['lastOpenedAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       metadataJson: serializer.fromJson<String?>(json['metadataJson']),
+      pdfDarkStyle: serializer.fromJson<PdfDarkStyle>(json['pdfDarkStyle']),
     );
   }
   @override
@@ -632,6 +664,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'lastOpenedAt': serializer.toJson<int?>(lastOpenedAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'metadataJson': serializer.toJson<String?>(metadataJson),
+      'pdfDarkStyle': serializer.toJson<PdfDarkStyle>(pdfDarkStyle),
     };
   }
 
@@ -654,6 +687,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<int?> lastOpenedAt = const Value.absent(),
     int? updatedAt,
     Value<String?> metadataJson = const Value.absent(),
+    PdfDarkStyle? pdfDarkStyle,
   }) => BookRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -673,6 +707,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
     updatedAt: updatedAt ?? this.updatedAt,
     metadataJson: metadataJson.present ? metadataJson.value : this.metadataJson,
+    pdfDarkStyle: pdfDarkStyle ?? this.pdfDarkStyle,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -712,6 +747,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       metadataJson: data.metadataJson.present
           ? data.metadataJson.value
           : this.metadataJson,
+      pdfDarkStyle: data.pdfDarkStyle.present
+          ? data.pdfDarkStyle.value
+          : this.pdfDarkStyle,
     );
   }
 
@@ -735,7 +773,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('metadataJson: $metadataJson')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('pdfDarkStyle: $pdfDarkStyle')
           ..write(')'))
         .toString();
   }
@@ -760,6 +799,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     lastOpenedAt,
     updatedAt,
     metadataJson,
+    pdfDarkStyle,
   );
   @override
   bool operator ==(Object other) =>
@@ -782,7 +822,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.addedAt == this.addedAt &&
           other.lastOpenedAt == this.lastOpenedAt &&
           other.updatedAt == this.updatedAt &&
-          other.metadataJson == this.metadataJson);
+          other.metadataJson == this.metadataJson &&
+          other.pdfDarkStyle == this.pdfDarkStyle);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -804,6 +845,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<int?> lastOpenedAt;
   final Value<int> updatedAt;
   final Value<String?> metadataJson;
+  final Value<PdfDarkStyle> pdfDarkStyle;
   final Value<int> rowid;
   const BooksCompanion({
     this.id = const Value.absent(),
@@ -824,6 +866,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.lastOpenedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.metadataJson = const Value.absent(),
+    this.pdfDarkStyle = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BooksCompanion.insert({
@@ -845,6 +888,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.lastOpenedAt = const Value.absent(),
     required int updatedAt,
     this.metadataJson = const Value.absent(),
+    this.pdfDarkStyle = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -873,6 +917,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<int>? lastOpenedAt,
     Expression<int>? updatedAt,
     Expression<String>? metadataJson,
+    Expression<String>? pdfDarkStyle,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -894,6 +939,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (metadataJson != null) 'metadata_json': metadataJson,
+      if (pdfDarkStyle != null) 'pdf_dark_style': pdfDarkStyle,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -917,6 +963,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<int?>? lastOpenedAt,
     Value<int>? updatedAt,
     Value<String?>? metadataJson,
+    Value<PdfDarkStyle>? pdfDarkStyle,
     Value<int>? rowid,
   }) {
     return BooksCompanion(
@@ -938,6 +985,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       metadataJson: metadataJson ?? this.metadataJson,
+      pdfDarkStyle: pdfDarkStyle ?? this.pdfDarkStyle,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1005,6 +1053,11 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (metadataJson.present) {
       map['metadata_json'] = Variable<String>(metadataJson.value);
     }
+    if (pdfDarkStyle.present) {
+      map['pdf_dark_style'] = Variable<String>(
+        $BooksTable.$converterpdfDarkStyle.toSql(pdfDarkStyle.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1032,6 +1085,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('lastOpenedAt: $lastOpenedAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('metadataJson: $metadataJson, ')
+          ..write('pdfDarkStyle: $pdfDarkStyle, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3076,6 +3130,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<int?> lastOpenedAt,
   required int updatedAt,
   Value<String?> metadataJson,
+  Value<PdfDarkStyle> pdfDarkStyle,
   Value<int> rowid,
 });
 typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
@@ -3097,6 +3152,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<int?> lastOpenedAt,
   Value<int> updatedAt,
   Value<String?> metadataJson,
+  Value<PdfDarkStyle> pdfDarkStyle,
   Value<int> rowid,
 });
 
@@ -3285,6 +3341,12 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
   ColumnFilters<String> get metadataJson => $composableBuilder(
     column: $table.metadataJson,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PdfDarkStyle, PdfDarkStyle, String>
+  get pdfDarkStyle => $composableBuilder(
+    column: $table.pdfDarkStyle,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   Expression<bool> readingProgressEntriesRefs(
@@ -3487,6 +3549,11 @@ class $$BooksTableOrderingComposer
     column: $table.metadataJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get pdfDarkStyle => $composableBuilder(
+    column: $table.pdfDarkStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -3571,6 +3638,12 @@ class $$BooksTableAnnotationComposer
     column: $table.metadataJson,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<PdfDarkStyle, String> get pdfDarkStyle =>
+      $composableBuilder(
+        column: $table.pdfDarkStyle,
+        builder: (column) => column,
+      );
 
   Expression<T> readingProgressEntriesRefs<T extends Object>(
     Expression<T> Function($$ReadingProgressEntriesTableAnnotationComposer a) f,
@@ -3725,6 +3798,7 @@ class $$BooksTableTableManager
                 Value<int?> lastOpenedAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<String?> metadataJson = const Value.absent(),
+                Value<PdfDarkStyle> pdfDarkStyle = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
@@ -3745,6 +3819,7 @@ class $$BooksTableTableManager
                 lastOpenedAt: lastOpenedAt,
                 updatedAt: updatedAt,
                 metadataJson: metadataJson,
+                pdfDarkStyle: pdfDarkStyle,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3767,6 +3842,7 @@ class $$BooksTableTableManager
                 Value<int?> lastOpenedAt = const Value.absent(),
                 required int updatedAt,
                 Value<String?> metadataJson = const Value.absent(),
+                Value<PdfDarkStyle> pdfDarkStyle = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
@@ -3787,6 +3863,7 @@ class $$BooksTableTableManager
                 lastOpenedAt: lastOpenedAt,
                 updatedAt: updatedAt,
                 metadataJson: metadataJson,
+                pdfDarkStyle: pdfDarkStyle,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

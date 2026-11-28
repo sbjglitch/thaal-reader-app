@@ -431,6 +431,11 @@ rule. A whole-book value resolves to a chapter and a progression within
 it, and the jump goes through `goToLocator`. Only the ZIP directory is
 read; nothing is decompressed.
 
+- The same map gives the reading footer's total ("Loc 312 of 1,480"):
+  the location is the locator's `locations.position`, Readium's
+  position number, and the total is the map's position count. The
+  total is shown only when the map covers the whole book, like the
+  scrubber, and a location past it is not shown.
 - The scrubber is shown only when the map covers every reading-order
   resource. If the file cannot be read or a resource is missing from
   it, the scrubber is hidden rather than jumping to the wrong place.
@@ -493,7 +498,14 @@ Initial preferences:
 
   Margins                                        Yes EPUB side margins,
                                                      0.5--2.0 × the
-                                                     engine default
+                                                     engine default.
+                                                     0.9.0 has no top or
+                                                     bottom margin
+                                                     (`firstElementTop
+                                                     Margin` pads only
+                                                     the first element),
+                                                     so the app pads the
+                                                     view by 0--64 dp
 
   Columns                                      Later Not essential to MVP
 
@@ -572,15 +584,17 @@ testing 8 Nov 2026):
     choice (`PublicationReader.supportsPdfPageFit` is false); recheck on
     iOS and after upgrades.
 -   To show one fixed page, the reader screen takes over one-finger
-    drags on paginated PDFs (`SwipePageTurner`): they never reach the
-    engine view, so the page cannot pan, and a sideways swipe or flick
-    turns the page through the adapter's `goForward`/`goBackward`
-    (left-to-right reading assumed). Taps and pinch zoom still reach the
-    engine. Handing only the sideways part of a drag to the engine is
-    not possible: once the native view owns a gesture it pans freely.
-    This depends on the plugin creating its Android view with no gesture
-    recognizers of its own. Trade-offs: the page does not follow the
-    finger during a swipe, and a zoomed-in page cannot be panned.
+    drags on paginated PDFs (`PageTurnGestures`, which does the same for
+    paginated EPUB; see §13 below and UI/UX §7.3, turning pages): they
+    never reach the engine view, so the page cannot pan, and a sideways
+    swipe or flick turns the page (left-to-right reading assumed). Taps
+    in the middle and pinch zoom still reach the engine. Handing only
+    the sideways part of a drag to the engine is not possible: once the
+    native view owns a gesture it pans freely. This depends on the
+    plugin creating its Android view with no gesture recognizers of its
+    own. Trade-off: a zoomed-in page of the engine's own cannot be
+    panned; with margins cropped (§8.4, the default) the page shown is
+    the app's, with a zoom of its own that pans.
 
 ### 8.3 PDF annotations
 
@@ -590,6 +604,72 @@ Do not assume EPUB text highlight behavior applies to PDF. PDF text
 selection, highlight persistence, annotation geometry, and
 re-application require separate validation and are deferred from the
 MVP.
+
+### 8.4 PDF margin cropping and zoom (Android)
+
+Added 27 Nov 2026, at the user's request, after comparing the same page
+with ReadEra: the engine shows each page whole with its printed margins,
+so the text is small. Neither the Pdfium navigator nor flutter_readium
+0.9.0 can crop a page or draw part of one, and the navigator's view is
+private, so the app draws the pages itself.
+
+-   Drawing: Android's `PdfRenderer` over the app's private copy of the
+    book, through the `com.sbjglitch.thaal/pdf_pages` channel
+    (`PdfPageSessions` in `MainActivity`). A session keeps the PDF open
+    while the book is read; calls run one at a time on a thread of
+    their own. `drawPage` draws a region of a page (fractions of the
+    page) to a PNG, at most 2400 pixels on a side; `grayPage` draws a
+    page small in shades of grey (at most 600 pixels) for finding its
+    margins. Errors carry a code only, never the file location.
+-   The crop (`PdfBookCrop`): 12 sample pages from the middle 80% of
+    the book are drawn 240 pixels wide and their print is found
+    (`pdfInkBounds`: pixels darker than 230, ignoring specks under 0.2%
+    of a row or column). Odd and even pages get a region each, since
+    printed books shift the text towards the spine; pages printed over
+    more than 1.5 times the median area (covers, full-page pictures)
+    do not count. Each region is padded by 2% of the page and both are
+    made the same size, so the text is the same size on every page. A
+    book whose crop would save less than 5% of both the width and the
+    height is not cropped. Every page's own print is checked as it is
+    drawn: a page printed outside its region is cropped less, so
+    nothing printed is ever cut off; a page that cannot be looked at
+    is drawn whole.
+-   Reading (`PdfReadingPages`, `ZoomablePdfPage`): with "Crop margins"
+    on (the default; paginated layout only), the current page is shown
+    as the app's cropped drawing over the engine's view, which stays
+    loaded but hidden (`Offstage`), so the book is never reloaded.
+    Until the drawing is ready (the crop is found once per opening: 0.23
+    s on the phone, 1.0 to 2.0 s in an emulator, debug builds), the
+    loading indicator stays instead of the engine's uncropped page, so
+    the page does not jump from whole to cropped as the book opens (the
+    user's report, 28 Nov 2026); the engine's own page shows only for a
+    page that cannot be drawn, or when no page can be.
+    Page turns, the overview's cards and the scrubber preview use the
+    same drawings, and the dark theme recolours them as it does the
+    engine's page. The engine still moves through the book, reports the
+    position and keeps the place.
+-   Taps on the cropped page: in the middle they show or hide the
+    controls; the side strips turn the page as before
+    (`PageTurnGestures` claims edge taps when the finger lifts, ahead
+    of the page's own tap).
+-   Zoom: a pinch enlarges the drawing up to 5 times. Once the page
+    has been still for 150 ms, the part on screen is drawn again at
+    the screen's sharpness (142 to 185 ms on the phone) and laid over
+    it, until the page moves.
+    While zoomed in, page turns are off, one finger moves the page, and
+    a tap anywhere shows the controls; a new page, the overview, or a
+    pinch back to normal size ends the zoom. At normal size the zoom
+    takes no one-finger drags (its touch slop is infinite then):
+    Flutter's scale recognizer sees each move before the page turns
+    above it and would take a fast swipe as a pan.
+-   Links: the navigator's PDF viewer follows links when its page is
+    tapped (barteksc `DefaultLinkHandler`, which Readium leaves in
+    place: internal links jump to their page, web links open the
+    browser). With margins cropped, taps never reach the engine, so
+    links do nothing. Accepted by the user for now (27 Nov 2026);
+    finding links on the drawn pages would be needed to restore them.
+-   iOS: not implemented (deferred with the rest of iOS work); the
+    setting is hidden where pages cannot be drawn.
 
 ## 9. Reading position and locator persistence
 
@@ -834,6 +914,108 @@ PDF unless they have a meaningful PDF equivalent.
     mode behavior is validated on both platforms.
 -   Persist preferences and reading position independently of whether
     reader chrome is visible.
+-   Page turns (as built, phase E1; READER_ENGINE_SPIKE.md finding 19):
+    the engine always plays its own slide and cannot follow a finger,
+    so in paginated layouts the app takes swipes and edge taps
+    (`PageTurnGestures`) and animates the turn over the view
+    (`PageTurnTransition`): a picture of the page from a
+    `RepaintBoundary` around the view covers it while the engine turns
+    underneath, and slides away once a new position is reported (or is
+    dropped after 3 s when none is, such as at the end of the book).
+    EPUB drags count only if they start within 250 ms, leaving long
+    presses to the engine's text selection; the adapter reports a
+    selection (`onTextSelected`) so drags and taps pass through until a
+    tap ends it. The plugin's own accessibility tap zones still turn
+    pages directly.
+-   Following the finger (phase E3): a sideways drag asks the engine to
+    turn as soon as it starts, under the picture, and the picture moves
+    with the finger (`PageDragHandler`, `PageTurnDrag`). Let go short of
+    the turn, the picture slides back and, once the engine has landed,
+    it is asked to turn back the other way; the picture stays until that
+    second landing. Because the engine reports the new position before
+    its own slide has ended, the live view is shown only once it has
+    stopped changing: once the app's own animation has played (and the
+    finger is up), tiny pictures of it are compared every 40 ms until
+    two match, for at most 1.5 s; comparing during the animation took
+    frames from it. Until then the turn is still drawn
+    around the page turned from, so the pages around it (the one under a
+    Cover or Curl turn, the overview's cards) are taken once, as the turn
+    starts, and kept until it lands. While its own slide plays the
+    Android PDF engine reports pages out of order (the new page, the old
+    one again, then the new one, seen on the emulator 13 Nov 2026), so
+    counting from whatever was last reported showed the page after the
+    right one, or the old page again until the engine settled (the
+    user's reports, 12 Nov 2026).
+-   PDF turns in paginated layouts jump to the page
+    (`goToProgression`, which the engine does without animating)
+    instead of the engine's `goForward`/`goBackward`, which always play
+    its own slide under the app's turn (`PdfPageTurns`). For a second
+    after a jump only the page asked for is believed, so a late report
+    of the old page does not count, and turns quicker than the engine
+    reports count from the page asked for. Past the first or last page,
+    or before any page is known, the engine turns itself. Measured on
+    the phone (27 Nov 2026): turns finished in 0.34--0.49 s, against
+    0.53--0.67 s with the engine's slide.
+-   Drawing cost (Perfetto traces on the phone, 27 Nov 2026): the
+    engine view is drawn as a texture, and anything that puts it, or a
+    page card, into a layer of its own (opacity, a colour filter)
+    gives the GPU a buffer to fill every frame, and a new one whenever
+    its size changes. So the live view is never faded: while a turn has
+    not landed it is hidden by being covered (an opacity layer over it
+    cost over 100 ms a frame). The overview's surround is a faded
+    colour, not an opacity layer. The PDF colour filter is applied only
+    when it changes colours (`PageColorFilter`, no layer for the light
+    theme); the overview's PDF cards are recoloured as they are painted
+    (`DecorationImage.colorFilter`), not through a layer; and while the
+    overview zooms in or out, a filtered live view (the dark PDF theme)
+    is offstage, with the page's own drawn card zooming in its place
+    (`zoomWithCard`), since its layer would be reallocated every frame
+    as it shrinks. Five reallocating layers had made each zoom frame
+    9--25 ms, and 100--227 ms when the phone was short of memory; with
+    the fixes 81% of the frames of 10 control taps fit the 8.3 ms
+    budget (54% before), and the zoom ends with one 17--25 ms frame as
+    the live view is drawn again.
+-   PDF pages are drawn ahead (paginated layout only): after each page
+    change the pages one ahead, one behind and two ahead are drawn with
+    Android's `PdfRenderer` at the screen's pixel width (at least 900,
+    at most 2,000 pixels) and decoded into Flutter's image cache, so a
+    turn shows the right page under the curl at once. A drawn page is
+    fitted as the engine fits the live one (`pdfFit`: width, or the
+    whole page). Drawn pages are kept for the reading session (one PNG
+    each in a staging folder, deleted when the book is closed); they
+    are not evicted during the session. The first turn straight after
+    opening may find its page still being drawn and waits for the
+    engine instead.
+-   Cover (phase E4) uses the same picture and timing; only the
+    layout differs (`PageTurnStyle.cover`): going forward the picture
+    moves over a still incoming page, going back the incoming page (the
+    stand-in, then the live view once the engine has landed) moves over
+    the still picture. The live view stays in the same place in the
+    widget tree in every style; only the picture's layer moves above or
+    below it.
+-   Page curl (phase E5) is a fragment shader (`shaders/page_curl.frag`,
+    Flutter's own shader support, no package) that wraps the page
+    picture around a vertical cylinder whose axis moves from the right
+    edge to past the left one (`PageCurl`). Turning back, the page to
+    unroll is taken with `RepaintBoundary.toImage`: from the previous
+    page's drawn card when there is one (a PDF page drawn ahead), laid
+    out under the picture for one frame, so the unroll starts at once;
+    otherwise from the live view once the engine has shown it (EPUB
+    pages not seen in the session). If the shader cannot be loaded the
+    turn uses Cover.
+-   A drawn page standing in while reading has no card edge; the edge
+    shows only as the page zooms out to the overview.
+-   The style comes from the reader preference `pageTurn` (phase E6:
+    Slide, Cover, Curl, None). None keeps the picture over the view
+    until the new page is ready, then drops it at once; it still hides
+    the engine's own slide, which the plugin always plays.
+-   Page overview (phase E2): showing the controls in a paginated layout
+    scales the live view down into a card (a transform only: the engine
+    view keeps its size, so nothing reflows) and blocks touches to it.
+    Neighbouring pages come from the app, not the engine: PDF pages
+    drawn by Android's `PdfRenderer` through `PdfPagePreviews`, and
+    pictures of EPUB pages left during the session (`VisitedPages`,
+    540 px wide, at most 12, memory only).
 
 ### 13.3 Accessibility
 

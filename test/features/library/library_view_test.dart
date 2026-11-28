@@ -141,11 +141,11 @@ void main() {
 
     test('restores layout and sort, ignoring unknown values', () async {
       var c = await container({
-        LibraryViewController.layoutKey: 'grid',
+        LibraryViewController.layoutKey: 'list',
         LibraryViewController.sortKey: 'title',
       });
       var state = c.read(libraryViewProvider);
-      expect(state.layout, LibraryLayout.grid);
+      expect(state.layout, LibraryLayout.list);
       expect(state.sort, LibrarySort.title);
 
       c = await container({
@@ -153,7 +153,7 @@ void main() {
         LibraryViewController.sortKey: 'byMood',
       });
       state = c.read(libraryViewProvider);
-      expect(state.layout, LibraryLayout.list);
+      expect(state.layout, LibraryLayout.grid);
       expect(state.sort, LibrarySort.recentlyAdded);
     });
 

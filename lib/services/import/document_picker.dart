@@ -37,6 +37,10 @@ abstract interface class DocumentPicker {
   /// cancels.
   Future<ImportSource?> pickBackup();
 
+  /// Lets the user choose one image (for a book cover). Returns null when
+  /// the user cancels.
+  Future<ImportSource?> pickImage();
+
   /// Deletes temporary copies the picker made. Never touches the user's
   /// original documents.
   Future<void> releaseTemporaryFiles();
@@ -78,6 +82,16 @@ class FilePickerDocumentPicker implements DocumentPicker {
     final files = await FilePicker.pickFiles();
     if (files.isEmpty) return null;
     final file = files.first;
+    return ImportSource(name: file.name, path: file.path);
+  }
+
+  /// The system photo or document picker, filtered to images; no storage
+  /// permission is needed.
+  @override
+  Future<ImportSource?> pickImage() async {
+    // pickFile, not pickFiles: the photo picker then allows one image.
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return null;
     return ImportSource(name: file.name, path: file.path);
   }
 

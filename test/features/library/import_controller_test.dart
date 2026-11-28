@@ -29,6 +29,12 @@ class FakePicker implements DocumentPicker {
   @override
   Future<ImportSource?> pickBackup() async => null;
 
+  /// Returned by [pickImage]; null means the user cancelled.
+  ImportSource? nextImage;
+
+  @override
+  Future<ImportSource?> pickImage() async => nextImage;
+
   @override
   Future<void> releaseTemporaryFiles() async => releases++;
 }

@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thaal/app/app.dart';
 import 'package:thaal/app/providers.dart';
 import 'package:thaal/app/router.dart';
+import 'package:thaal/app/theme/app_text_tokens.dart';
+import 'package:thaal/core/widgets/app_icons.dart';
 import 'package:thaal/features/library/application/library_items.dart';
 
 Future<void> _pumpApp(WidgetTester tester) async {
@@ -37,6 +39,16 @@ void main() {
     for (final label in ['Library', 'Collections', 'Bookmarks', 'Settings']) {
       expect(_tab(label), findsOneWidget);
     }
+    // Each tab has its drawn icon; titles are the large serif style.
+    for (final glyph in AppIconGlyph.values) {
+      expect(
+        find.byWidgetPredicate((w) => w is AppIcon && w.glyph == glyph),
+        findsOneWidget,
+      );
+    }
+    final title = tester.widget<AppBar>(find.byType(AppBar));
+    expect(title.titleTextStyle?.fontFamily, AppTextTokens.serif);
+    expect(title.titleTextStyle?.fontSize, 34);
   });
 
   testWidgets('switches between tabs', (tester) async {

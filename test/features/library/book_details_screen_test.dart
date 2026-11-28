@@ -5,6 +5,7 @@ import 'package:thaal/app/providers.dart';
 import 'package:thaal/app/theme/app_theme.dart';
 import 'package:thaal/features/library/application/library_items.dart';
 import 'package:thaal/features/library/presentation/book_details_screen.dart';
+import 'package:thaal/features/library/presentation/widgets/book_cover.dart';
 import 'package:thaal/services/library/book_removal_service.dart';
 
 import '../../support/fixtures.dart';
@@ -48,11 +49,19 @@ void main() {
   testWidgets('shows the book information', (tester) async {
     await pump(tester, [LibraryItem(book: sampleBook(), fileAvailable: true)]);
 
-    expect(find.text('Sample Book'), findsOneWidget);
+    // Once on the drawn cover, once as the heading.
+    final onCover = find.descendant(
+      of: find.byType(BookCover),
+      matching: find.text('Sample Book'),
+    );
+    expect(onCover, findsOneWidget);
+    expect(find.text('Sample Book'), findsNWidgets(2));
     expect(find.text('A. Author, B. Author'), findsOneWidget);
     expect(find.text('EPUB'), findsOneWidget);
     expect(find.text('1.0 KB'), findsOneWidget);
     expect(find.text('Not started'), findsOneWidget);
+    expect(find.byTooltip('Edit details'), findsOneWidget);
+    expect(find.text('Change cover'), findsOneWidget);
     expect(find.textContaining('file for this book is missing'), findsNothing);
   });
 

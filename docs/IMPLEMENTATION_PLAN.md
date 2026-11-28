@@ -937,11 +937,214 @@ app follows them.
     across Home and back, and cleared again by the switch. iOS is
     deferred, and the control is hidden there.
 
+### Collections (user request, 11 Nov 2026)
+
+The Collections tab was a placeholder. Built after the UI review, before
+the UI fixes, at the user's request. It uses the existing `collections`
+and `collection_books` tables, so the database and backup formats are
+unchanged.
+
+-   [x] Collections tab: collections by name with book counts, a New
+    collection action (app bar and empty state), and Rename and Delete
+    in each row's menu. Names are trimmed, cut at 80 characters, and may
+    repeat. Deleting asks first and says the books stay in the library.
+-   [x] Collection screen (`/collections/:collectionId`): its books in
+    the order they were added, opening the reader (or details when the
+    file is missing). Add books opens a searchable picker of the whole
+    library with a checkbox per book. Rename and Delete are in the app
+    bar menu; a deleted collection shows "Collection not found".
+-   [x] Book menu: "Add to collection…" (library and collection
+    screens) opens a sheet with a checkbox per collection and a New
+    collection row that creates one and adds the book. On a collection
+    screen, "Remove from this collection" removes the book with Undo.
+    Each change is saved at once; failures are reported and nothing is
+    shown as changed.
+
+### UI fixes (user request, 11 Nov 2026)
+
+Fixes from the UI review of the whole app, after Collections.
+
+-   [x] Opening a book while a reader is already open or opening is
+    ignored (`openReader` in `router.dart`), so a quick double tap cannot
+    stack two readers.
+-   [x] The reader opens with its controls hidden, so the top bar no
+    longer covers the first lines (user's choice over reserving space
+    for the bars).
+-   [x] EPUB reader bars, the status bar and the gesture area take the
+    reading theme's colours; PDF keeps the app's colours.
+-   [x] The reading settings sheet opens at half height over an
+    undimmed page and can be dragged up.
+-   [x] Sliders have a visible track in every theme (app-wide
+    `SliderTheme`). The brightness slider is muted and reads "Auto"
+    while matching the system, and shows the percentage otherwise.
+-   [x] Contents marks and scrolls to the chapter being read.
+-   [x] The search results and contents lists clear the gesture bar.
+-   [x] PDF reading settings use a tune icon instead of "Tt".
+-   [x] Library sheets (sort and filter, book actions) open above the
+    bottom navigation; the sort and filter sheet spans the screen.
+-   [x] Grid titles use the full cell width; the menu button sits
+    beside the format line.
+-   [x] Settings has an About section: version, a privacy note and
+    open-source licences.
+
+### Library redesign (user request, 11 Nov 2026)
+
+The home screen rebuilt to the user's design (Paper, "01 Library"). The
+user chose to apply its palette to the whole app and to bundle its fonts.
+
+-   [x] Warm paper-and-ink palette for every screen in light and dark,
+    with a new decorative `accentWarm` token. The Light and Dark reading
+    themes follow it.
+-   [x] Fraunces (titles) and Inter (everything else), bundled as
+    variable fonts with their OFL licences listed under Open-source
+    licences. No network use.
+-   [x] Large serif titles on the four tabs; a dark pill Import button.
+-   [x] Search folds into an icon beside sort and filter and the layout
+    switch.
+-   [x] Grid by default, with drawn book covers (cloth colour from the
+    book's id, spine, title, author, PDF tag) and a status line with a
+    menu button under each.
+-   [x] Bottom navigation with drawn line icons and a warm pill for the
+    selected tab.
+-   [x] Checked on the emulator in light and dark: library grid and
+    list, search, Collections and Settings. Not yet checked on the phone.
+
+### Feedback round 1 (user request, 12 Nov 2026)
+
+From a day of use. Done one phase at a time.
+
+-   [x] A. Edit book: title, authors and language from the book menu
+    and details screen (`updateBookDetails` writes only those fields).
+    Language is chosen from a built-in list and stored as a code.
+    Relinking a missing file and merge restore keep the edits.
+-   [x] B. Change cover for EPUB and PDF: an image from the phone or,
+    for PDF, a page of the book (drawn by Android's `PdfRenderer` over
+    a platform channel); reset to the original cover. The new cover is
+    made in staging, moved in under a new name, then the record is
+    updated; the old file is deleted last. Known limitation: a restored
+    backup treats a custom cover as the book's own.
+-   [x] C. Separate top and bottom margins for EPUB: their own slider
+    (`reader.epub.verticalMargins`, 0--64 dp, backed up), applied as
+    padding around the reader view in the page colour. Changing it can
+    move the place by up to one page (engine re-pagination; see UI/UX
+    §7.6).
+-   [x] D. PDF Light and Dark themes; Dark inverts the page, with a
+    per-book choice between inverting everything and keeping picture
+    hues. The check passed (READER_ENGINE_SPIKE.md finding 18): a
+    Flutter colour filter over the engine's view. `reader.pdf.theme` is a
+    backed-up setting; the picture choice is `books.pdf_dark_style`
+    (database version 2, carried in backups). Checked on the emulator;
+    a physical-device check is still due.
+-   [x] E. Page turn transitions for EPUB and PDF, built in steps (the
+    user's choices, 12 Nov 2026: Slide refined, Cover and Page curl;
+    the page follows the finger and edge taps turn too; a page overview
+    like the one in the user's video):
+    -   [x] E1. Groundwork: the app takes swipes and edge taps
+        (`PageTurnGestures`) and plays its own slide over the engine
+        (`PageTurnTransition`; READER_ENGINE_SPIKE.md finding 19).
+        Checked on the emulator; the turn delay on a physical device is
+        still to be measured.
+    -   [x] E2. Page overview: a tap zooms the page out to a card with
+        its neighbours; swipe through cards, scrub with a marker for
+        where you started, tap a card to read. PDF cards show real
+        pages (`PdfPagePreviews`); EPUB cards show pages seen in the
+        session (`VisitedPages`), others are blank. Checked on the
+        emulator. Known limitation: while scrubbing a PDF quickly, the
+        middle card can stay blank until the page under the thumb is
+        drawn.
+    -   [x] E3. Slide, refined: the page follows the finger, in reading
+        mode and in the overview; let go early, it slides back and the
+        engine is turned back. Checked on the emulator, where the slow
+        engine can leave a blank incoming page showing for about 2.5 s;
+        not yet checked on a phone.
+    -   [x] E4. Cover (`PageTurnStyle.cover`), with the moving page's
+        shadow; reading turns only, the overview keeps sliding. Checked
+        on the emulator in both directions with the style switched on
+        temporarily; the reader uses Slide until the E6 setting.
+    -   [x] E5. Page curl, a fragment shader (`shaders/page_curl.frag`).
+        Checked on the emulator forward (drag) and back (edge tap) with
+        the style switched on temporarily; the reader uses Slide until
+        the E6 setting. On the emulator a backward curl starts only
+        after the engine has shown the previous page (about 2--3 s).
+    -   [x] Fix (the user's report, 12 Nov 2026): during a Curl or Cover
+        tap turn the page after the right one showed for a moment, as
+        the pages under the turn were counted from the engine's newly
+        reported page before the turn had landed. Checked on the
+        emulator (PDF, page by page in order).
+    -   [x] Fix (13 Nov 2026): the engine also reports the old page
+        again during its slide, which showed the old page under the
+        curl for a second or two; the pages under a turn are now taken
+        once as it starts. PDF pages around the one shown are drawn
+        ahead at screen width, so a tap turn has the right page at once.
+        Checked on the emulator (PDF, Curl, both directions). Measured
+        on the phone (debug build, 27 Nov 2026, 13 turns): forward curls
+        start 21--141 ms after the tap and the engine settles under the
+        drawn page about 0.25 s after the curl; turning back waited
+        about 0.6 s for the engine before unrolling.
+    -   [x] Fix (27 Nov 2026): turning back with the curl unrolls the
+        drawn previous PDF page at once instead of waiting for the
+        engine; drawn pages no longer show a card edge while reading.
+        Measured on the phone (debug build, 17 PDF turns both ways):
+        every turn finished in 534--665 ms, against about 0.9 s for
+        turns back before, and curls started 18--50 ms after the tap.
+    -   [x] Fix (the user's report, 27 Nov 2026: turns and the tap to
+        show the controls felt laggy). PDF turns jump to the page
+        instead of playing the engine's slide (`PdfPageTurns`); the
+        check that the engine has settled waits for the app's animation
+        to finish; the live view is hidden by covering, never by
+        opacity; the PDF colour filter adds no layer in the light theme,
+        the overview's cards are recoloured as painted, and a dark PDF
+        page zooms as its drawn card. Measured on the phone (profile
+        builds, Perfetto): turns 0.34--0.49 s (0.53--0.67 s before),
+        with the 100--150 ms frame at the end of each turn gone; frames
+        of the dark-theme controls zoom on budget 81% (54% before), up
+        to 227 ms frames gone, one 17--25 ms frame left as the zoom
+        ends. Hiding the status bar later made no difference and was
+        not kept.
+    -   [x] PDF margin cropping and zoom (the user's request, 27 Nov
+        2026, after comparing a page with ReadEra; Android). The app
+        draws PDF pages itself (`PdfRenderer` sessions), finds the
+        book's printed area on 12 sample pages (odd and even pages
+        apart, outliers left out, nothing printed ever cut off) and
+        shows the current page cropped over the hidden engine view; turns,
+        the overview and the scrubber use the cropped drawings. "Crop
+        margins" setting, on by default, backed up
+        (`reader.pdf.cropMargins`). Its own pinch zoom up to 5 times,
+        redrawn sharp once still, panned with one finger; turns only at
+        normal size. Links in the PDF do nothing while cropping (accepted
+        for now). Checked on the emulator (2,000-page PDF, debug build):
+        crop found in 1.0--2.0 s, text fills the width, turns, overview,
+        setting on and off, pinch, sharp redraw, pan and turning after
+        zooming back out. Measured on the phone (debug build, 28 Nov
+        2026, 44 turns both ways and 10 zooms): crop found in 0.23 s;
+        40 turns settled in 0.32--0.59 s and 4 in 0.77--1.57 s; the
+        sharp part of a zoomed page drawn in 142--185 ms (1080 pixels
+        wide); no warnings or errors logged.
+    -   [x] E6. A "Page turn animation" setting (Slide, Cover, Curl,
+        None), one for both formats (`reader.pageTurn`), backed up.
+        Checked on the emulator (choosing Curl in the reading settings
+        curls the next turn).
+
+-   [x] F. Reading screen (the user's notes, 12 Nov 2026):
+    -   [x] F1. The status bar is hidden while reading and comes back
+        with the controls (`SystemBars`); the page keeps its size, so
+        the book is not laid out again. Checked on the emulator,
+        including leaving the book and returning to the app.
+    -   [x] F2. A dim footer with the percentage and the page (PDF) or
+        location (EPUB, Readium's position number; the total comes from
+        the app's map of Readium's positions, `EpubProgressionMap`).
+        Shown only, nothing stored. Checked on the emulator with an
+        EPUB and a dark PDF.
+
 ### Release preparation
 
--   [ ] Configure app icon and launch screen. Launch screen done (app
-    background colour, light and dark; system splash on Android 12+).
-    The icon is still Flutter's default; the final icon will be supplied.
+-   [x] Configure app icon and launch screen. Launch screen: the app
+    background colour, light and dark, with the icon on Android 12+.
+    Icon: the user's artwork (`branding/app_icon.png`, 11 Nov 2026) as
+    an adaptive icon, generated by `tool/make_android_icons.swift`.
+    Checked on the emulator (Android 17): app drawer, app info and
+    splash. No monochrome layer yet, so Android 13+ themed icons show
+    the colour icon.
 -   [x] Configure package/application ID (`com.sbjglitch.thaal`).
 -   [x] Configure signing and release build. Release builds use the
     upload key from `android/key.properties` (git-ignored) and fall back

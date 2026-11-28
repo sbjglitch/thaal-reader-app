@@ -30,6 +30,8 @@ void main() {
 
       expect(position.progression, 0.42);
       expect(position.pageNumber, isNull);
+      // Readium's position: shown as the location.
+      expect(position.location, 7);
       expect(position.chapterTitle, 'Chapter 2');
       expect(position.locator.format, PublicationFormat.epub);
       expect(position.locator.locator, locator.toJson());
@@ -53,6 +55,7 @@ void main() {
         PublicationFormat.pdf,
       );
       expect(position.pageNumber, 12);
+      expect(position.location, isNull);
       expect(position.progression, 0.25);
     });
 

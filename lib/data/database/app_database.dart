@@ -33,11 +33,18 @@ class AppDatabase extends _$AppDatabase {
   /// Increase for every schema change and add an explicit, tested step to
   /// [migration]. Never use a destructive migration (DATABASE_SCHEMA.md §10).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      // Drift runs onUpgrade in a transaction.
+      if (from < 2) {
+        // Every existing book gets the column default, 'invert'.
+        await m.addColumn(books, books.pdfDarkStyle);
+      }
+    },
     beforeOpen: (details) async {
       // SQLite disables foreign keys per connection by default; cascades and
       // references depend on this being on for every open.

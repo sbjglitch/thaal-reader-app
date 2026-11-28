@@ -60,6 +60,27 @@ final class PublicationError extends AppError {
   final PublicationErrorKind kind;
 }
 
+enum CoverErrorKind {
+  /// The chosen file is not an image the app can decode.
+  unreadableImage,
+
+  /// The chosen image is larger than the cover size limit.
+  imageTooLarge,
+
+  /// The PDF is password-protected, so its pages cannot be drawn.
+  protectedPdf,
+
+  /// The PDF page could not be drawn (unreadable file, bad page number).
+  pageUnavailable,
+}
+
+/// A book cover could not be made from the chosen image or page.
+final class CoverError extends AppError {
+  const CoverError(this.kind, super.message);
+
+  final CoverErrorKind kind;
+}
+
 enum BackupErrorKind {
   /// The file is not a readable backup archive, or breaks the format rules
   /// (paths, duplicates, required fields, entry roles).

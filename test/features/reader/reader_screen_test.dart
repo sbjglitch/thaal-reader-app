@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thaal/app/providers.dart';
+import 'package:thaal/app/theme/app_color_tokens.dart';
 import 'package:thaal/app/theme/app_theme.dart';
+import 'package:thaal/app/theme/reading_page_colors.dart';
 import 'package:thaal/core/errors/app_errors.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
@@ -14,10 +19,18 @@ import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/features/bookmarks/application/bookmarks.dart';
 import 'package:thaal/features/highlights/application/highlights.dart';
 import 'package:thaal/features/reader/application/reader_controller.dart';
+import 'package:thaal/features/reader/application/reader_preferences_controller.dart';
+import 'package:thaal/features/reader/presentation/page_color_filter.dart';
+import 'package:thaal/features/reader/presentation/page_turn_gestures.dart';
+import 'package:thaal/features/reader/presentation/page_turn_transition.dart';
+import 'package:thaal/features/reader/presentation/pdf_page_filter.dart';
 import 'package:thaal/features/reader/presentation/reader_screen.dart';
 import 'package:thaal/features/reader/presentation/reader_scrubber.dart';
 import 'package:thaal/features/reader/presentation/reader_search_sheet.dart';
-import 'package:thaal/features/reader/presentation/swipe_page_turner.dart';
+import 'package:thaal/features/reader/presentation/zoomable_pdf_page.dart';
+import 'package:thaal/services/library/book_cover_service.dart';
+import 'package:thaal/services/library/pdf_reading_pages.dart';
+import 'package:thaal/services/platform/system_bars.dart';
 import 'package:thaal/services/reader/publication_reader.dart';
 
 import '../../support/fixtures.dart';
@@ -45,8 +58,14 @@ class _StaticController extends ReaderController {
   @override
   ReaderState build() => _state;
 
+  /// As when the engine reports a new position.
+  void report(ReaderState next) => state = next;
+
   @override
   Future<void> goForward() async => calls.add('forward');
+
+  @override
+  Future<void> goBackward() async => calls.add('backward');
 
   @override
   Future<bool> goToLocator(LocatorEnvelope locator) async {
@@ -79,11 +98,100 @@ class _StaticController extends ReaderController {
   }
 }
 
+/// PDF pages drawn by the app. Unless [drawn] is set, they are never
+/// finished drawing, so cards stay blank; counts what was asked for.
+class _FakeCovers implements BookCoverService {
+  final opened = <String>[];
+  final crops = <bool>[];
+  final pagesAsked = <int>[];
+  final widths = <int>[];
+  int closed = 0;
+
+  /// What every page is drawn as, when set.
+  File? drawn;
+
+  /// Whether pages fail to draw, or the PDF cannot be opened for drawing.
+  bool pagesFail = false;
+  bool openFails = false;
+
+  @override
+  bool get canUsePdfPages => true;
+
+  @override
+  Future<PdfReadingPages> openReadingPages(
+    String bookId, {
+    required int width,
+    required bool cropMargins,
+  }) async {
+    widths.add(width);
+    opened.add(bookId);
+    crops.add(cropMargins);
+    if (openFails) {
+      throw const CoverError(CoverErrorKind.pageUnavailable, 'fake');
+    }
+    return _FakePages(this, cropMargins);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePages implements PdfReadingPages {
+  _FakePages(this.covers, this.cropMargins);
+
+  final _FakeCovers covers;
+
+  @override
+  final bool cropMargins;
+
+  @override
+  int get pageCount => 20;
+
+  @override
+  Future<File> page(int pageIndex) {
+    covers.pagesAsked.add(pageIndex);
+    if (covers.pagesFail) {
+      return Future.error(
+        const CoverError(CoverErrorKind.pageUnavailable, 'fake'),
+      );
+    }
+    final drawn = covers.drawn;
+    return drawn == null ? Completer<File>().future : Future.value(drawn);
+  }
+
+  @override
+  Future<void> close() async => covers.closed++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records what the reader asks of the status bar.
+class _FakeSystemBars implements SystemBars {
+  final shown = <bool>[];
+
+  @override
+  Future<void> showStatusBar(bool visible) async => shown.add(visible);
+}
+
+/// Lets an animated page turn take its picture (real async work) and then
+/// run out: the static controller never reports a new page.
+Future<void> settleTurn(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakePublicationReader reader;
   late MemoryBookmarkRepository bookmarks;
   late MemoryHighlightRepository highlights;
   late FakeScreenBrightness screen;
+  late _FakeCovers covers;
+  late _FakeSystemBars bars;
   _StaticController? controller;
 
   setUp(() {
@@ -95,11 +203,16 @@ void main() {
     WidgetTester tester,
     ReaderState state, {
     Map<String, Object> preferences = const {},
+    bool showControls = true,
+    void Function(_FakeCovers covers)? setUpCovers,
   }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final prefs = await SharedPreferences.getInstance();
     reader = FakePublicationReader();
     screen = FakeScreenBrightness();
+    covers = _FakeCovers();
+    setUpCovers?.call(covers);
+    bars = _FakeSystemBars();
     final book = state is ReaderOpen ? state.book : sampleBook();
     await tester.pumpWidget(
       ProviderScope(
@@ -122,6 +235,8 @@ void main() {
                 entriesOf(bookmarks.watchBookmarks(bookId), {book.id: book}),
           ),
           screenBrightnessProvider.overrideWithValue(screen),
+          systemBarsProvider.overrideWithValue(bars),
+          bookCoverServiceProvider.overrideWithValue(covers),
           readerControllerProvider.overrideWith2(
             (request) => controller = _StaticController(request, state),
           ),
@@ -133,7 +248,198 @@ void main() {
       ),
     );
     await tester.pump();
+    // The reader opens with its controls hidden; most tests use them.
+    if (showControls && reader.controls != null) {
+      reader.controls!.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
+
+  testWidgets('opens with the controls hidden; a tap shows them', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+      showControls: false,
+    );
+    expect(find.byTooltip('Next page').hitTestable(), findsNothing);
+    expect(find.bySemanticsLabel('Next page'), findsNothing);
+
+    reader.controls!.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Next page').hitTestable(), findsOneWidget);
+  });
+
+  group('reading theme colours', () {
+    Color barColour(WidgetTester tester) => tester
+        .widget<Material>(
+          find
+              .ancestor(
+                of: find.byTooltip('Next page'),
+                // The bars are the only Material raised above the page.
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is Material && widget.elevation == 1,
+                ),
+              )
+              .first,
+        )
+        .color!;
+
+    testWidgets('EPUB bars and margins take the page colours', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        preferences: const {'reader.theme': 'sepia'},
+      );
+      expect(barColour(tester), ReadingPageColors.sepiaBackground);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        ReadingPageColors.sepiaBackground,
+      );
+      final title = tester.widget<Text>(find.text('Sample Book'));
+      expect(title.style!.color, ReadingPageColors.sepiaText);
+    });
+
+    testWidgets('PDF bars keep the app colours', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(
+          book: sampleBook(format: PublicationFormat.pdf),
+          toc: const [],
+          ready: true,
+        ),
+        preferences: const {'reader.theme': 'sepia'},
+      );
+      expect(barColour(tester), AppColorTokens.light.surfaceElevated);
+      expect(find.byIcon(Icons.tune), findsOneWidget);
+      expect(find.byIcon(Icons.text_fields), findsNothing);
+    });
+  });
+
+  group('PDF theme', () {
+    ColorFilter filter(WidgetTester tester) =>
+        // The engine's page is hidden under the cropped one while that is
+        // drawn; its filter is still set.
+        tester
+            .widget<PageColorFilter>(
+              find.byType(PageColorFilter, skipOffstage: false),
+            )
+            .filter;
+    ReaderOpen pdf(PdfDarkStyle style) => ReaderOpen(
+      book: sampleBook(format: PublicationFormat.pdf)
+          .copyWith(pdfDarkStyle: style),
+      toc: const [],
+      ready: true,
+    );
+
+    testWidgets('light leaves the page and app colours alone', (tester) async {
+      await pump(tester, pdf(PdfDarkStyle.invertAll));
+      expect(filter(tester), PdfPageFilter.none);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        isNull,
+      );
+    });
+
+    testWidgets('dark inverts the page and darkens the surroundings', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        pdf(PdfDarkStyle.invertAll),
+        preferences: const {'reader.pdf.theme': 'dark'},
+      );
+      expect(filter(tester), PdfPageFilter.invertAll);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        ReadingPageColors.pdfDarkBackground,
+      );
+    });
+
+    testWidgets('dark follows the book picture choice', (tester) async {
+      await pump(
+        tester,
+        pdf(PdfDarkStyle.keepColors),
+        preferences: const {'reader.pdf.theme': 'dark'},
+      );
+      expect(filter(tester), PdfPageFilter.keepColors);
+    });
+
+    testWidgets('EPUB is never filtered', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        preferences: const {'reader.pdf.theme': 'dark'},
+      );
+      expect(filter(tester), PdfPageFilter.none);
+    });
+  });
+
+  group('top and bottom margins', () {
+    EdgeInsetsGeometry margins(WidgetTester tester) => tester
+        .widget<Padding>(
+          find.byKey(
+            const ValueKey('reader-vertical-margins'),
+            skipOffstage: false,
+          ),
+        )
+        .padding;
+
+    testWidgets('leave space above and below EPUB pages', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        preferences: const {'reader.epub.verticalMargins': 32.0},
+      );
+      expect(margins(tester), const EdgeInsets.symmetric(vertical: 32));
+    });
+
+    testWidgets('do not apply to PDF', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(
+          book: sampleBook(format: PublicationFormat.pdf),
+          toc: const [],
+          ready: true,
+        ),
+        preferences: const {'reader.epub.verticalMargins': 32.0},
+      );
+      expect(margins(tester), EdgeInsets.zero);
+    });
+  });
+
+  testWidgets('contents marks the chapter being read', (tester) async {
+    await pump(
+      tester,
+      ReaderOpen(
+        book: sampleBook(),
+        toc: const [
+          TocEntry(index: 0, title: 'One', depth: 0),
+          TocEntry(index: 1, title: 'Two', depth: 0),
+        ],
+        ready: true,
+        position: ReaderPosition(
+          locator: position('c2').locator,
+          chapterTitle: ' Two ',
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Contents'));
+    await tester.pumpAndSettle();
+
+    final two = tester.widget<ListTile>(
+      find.ancestor(of: find.text('Two'), matching: find.byType(ListTile)),
+    );
+    final one = tester.widget<ListTile>(
+      find.ancestor(of: find.text('One'), matching: find.byType(ListTile)),
+    );
+    expect(two.selected, isTrue);
+    expect(one.selected, isFalse);
+    expect(find.text('Reading'), findsOneWidget);
+  });
 
   testWidgets('shows a loading state while opening', (tester) async {
     await pump(tester, const ReaderOpening());
@@ -168,9 +474,11 @@ void main() {
 
     expect(find.byKey(const Key('engine-view')), findsOneWidget);
     expect(find.text('Middlemarch'), findsOneWidget);
-    expect(find.text('35%'), findsOneWidget);
+    // In the bottom bar, and in the footer it covers.
+    expect(find.text('35%'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Next page'));
+    await settleTurn(tester);
     expect(controller!.calls, ['forward']);
 
     await tester.tap(find.byTooltip('Contents'));
@@ -683,53 +991,646 @@ void main() {
     });
   });
 
-  group('swipe page turning', () {
-    bool locked(WidgetTester tester) =>
-        tester.widget<SwipePageTurner>(find.byType(SwipePageTurner)).enabled;
+  group('page turning', () {
+    bool enabled(WidgetTester tester) =>
+        tester.widget<PageTurnGestures>(find.byType(PageTurnGestures)).enabled;
+
+    ReaderOpen pdf() => ReaderOpen(
+      book: sampleBook(format: PublicationFormat.pdf),
+      toc: const [],
+      ready: true,
+    );
 
     testWidgets('is on for paginated PDFs', (tester) async {
-      await pump(
-        tester,
-        ReaderOpen(
-          book: sampleBook(format: PublicationFormat.pdf),
-          toc: const [],
-        ),
-      );
-      expect(locked(tester), isTrue);
+      await pump(tester, pdf(), showControls: false);
+      expect(enabled(tester), isTrue);
     });
 
-    testWidgets('a swipe on a PDF page turns it', (tester) async {
+    testWidgets('is on for paginated EPUBs', (tester) async {
       await pump(
         tester,
-        ReaderOpen(
-          book: sampleBook(format: PublicationFormat.pdf),
-          toc: const [],
-          ready: true,
-        ),
+        ReaderOpen(book: sampleBook(), toc: const []),
+        showControls: false,
       );
-      await tester.drag(
-        find.byKey(const Key('engine-view')),
-        const Offset(-200, 0),
-      );
-      await tester.pump();
-      expect(controller!.calls, ['forward']);
+      expect(enabled(tester), isTrue);
     });
 
     testWidgets('is off for scrolling PDFs', (tester) async {
       await pump(
         tester,
-        ReaderOpen(
-          book: sampleBook(format: PublicationFormat.pdf),
-          toc: const [],
-        ),
+        pdf(),
         preferences: {'reader.pdf.layout': PageLayout.scroll.name},
       );
-      expect(locked(tester), isFalse);
+      expect(enabled(tester), isFalse);
     });
 
-    testWidgets('is off for EPUB', (tester) async {
+    testWidgets('is off for scrolling EPUBs', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const []),
+        preferences: {'reader.epub.layout': PageLayout.scroll.name},
+      );
+      expect(enabled(tester), isFalse);
+    });
+
+    testWidgets('a swipe turns the page under a picture of it', (tester) async {
+      // The engine's own page, as without cropping.
+      await pump(
+        tester,
+        pdf(),
+        showControls: false,
+        preferences: {'reader.pdf.cropMargins': false},
+      );
+      await tester.drag(
+        find.byKey(const Key('engine-view')),
+        const Offset(-200, 0),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      expect(controller!.calls, ['forward']);
+      expect(find.byKey(const ValueKey('page-turn-picture')), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('page-turn-picture')), findsNothing);
+    });
+
+    testWidgets('an EPUB edge tap turns back', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      final view = tester.getRect(find.byKey(const Key('engine-view')));
+      await tester.tapAt(view.centerLeft + const Offset(20, 0));
+      await settleTurn(tester);
+      expect(controller!.calls, ['backward']);
+      expect(reader.controls!.value, isFalse);
+    });
+
+    testWidgets('EPUB text selection is followed', (tester) async {
       await pump(tester, ReaderOpen(book: sampleBook(), toc: const []));
-      expect(locked(tester), isFalse);
+      final gestures = tester.widget<PageTurnGestures>(
+        find.byType(PageTurnGestures),
+      );
+      expect(reader.selecting, isNotNull);
+      expect(gestures.selecting, same(reader.selecting));
+      expect(gestures.claimWindow, isNotNull);
+    });
+
+    testWidgets('PDF has no text selection to wait for', (tester) async {
+      await pump(tester, pdf());
+      final pdfGestures = tester.widget<PageTurnGestures>(
+        find.byType(PageTurnGestures),
+      );
+      expect(pdfGestures.selecting, isNull);
+      expect(pdfGestures.claimWindow, isNull);
+    });
+
+    testWidgets('scrolling layouts turn without the animation', (tester) async {
+      await pump(
+        tester,
+        pdf(),
+        preferences: {'reader.pdf.layout': PageLayout.scroll.name},
+      );
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pump();
+      expect(controller!.calls, ['forward']);
+      expect(find.byType(PageTurnTransition), findsOneWidget);
+      expect(find.byKey(const ValueKey('page-turn-picture')), findsNothing);
+    });
+  });
+
+  group('footer', () {
+    ReaderOpen at({
+      PublicationFormat format = PublicationFormat.epub,
+      double? progression = 0.34,
+      int? page,
+      int? location,
+      int? pageCount,
+      int? locationCount,
+    }) => ReaderOpen(
+      book: sampleBook(format: format),
+      toc: const [],
+      ready: true,
+      pageCount: pageCount,
+      locationCount: locationCount,
+      position: ReaderPosition(
+        locator: LocatorEnvelope(format: format, locator: const {'href': 'a'}),
+        progression: progression,
+        pageNumber: page,
+        location: location,
+      ),
+    );
+
+    test('shows the percentage with the page or location', () {
+      expect(
+        readerFooterLabel(
+          at(
+            format: PublicationFormat.pdf,
+            page: 12,
+            pageCount: 240,
+            progression: 0.05,
+          ),
+        ),
+        '5% · Page 12 of 240',
+      );
+      expect(
+        readerFooterLabel(at(location: 312, locationCount: 1480)),
+        '34% · Loc 312 of 1,480',
+      );
+      expect(
+        readerFooterLabel(at(location: 1234567, locationCount: 2345678)),
+        '34% · Loc 1,234,567 of 2,345,678',
+      );
+    });
+
+    test('the percentage alone until the rest is known', () {
+      expect(readerFooterLabel(at(location: 3)), '34%');
+      expect(readerFooterLabel(at(locationCount: 40)), '34%');
+      // A location past the end: the map and the engine disagree.
+      expect(readerFooterLabel(at(location: 41, locationCount: 40)), '34%');
+      expect(
+        readerFooterLabel(at(progression: null, location: 3, locationCount: 9)),
+        'Loc 3 of 9',
+      );
+      expect(
+        readerFooterLabel(
+          ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        ),
+        '',
+      );
+    });
+
+    testWidgets('dim under the page while reading; hidden with controls', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        at(location: 312, locationCount: 1480),
+        showControls: false,
+      );
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(ReaderFooter),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      expect(find.text('34% · Loc 312 of 1,480'), findsOneWidget);
+      expect(opacity(), 1);
+      // Under the page, not over it.
+      expect(
+        tester.getRect(find.byType(ReaderFooter)).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.byType(PageTurnGestures)).bottom,
+        ),
+      );
+
+      reader.controls!.value = true;
+      await tester.pump();
+      expect(opacity(), 0);
+    });
+  });
+
+  group('status bar', () {
+    testWidgets('hidden while reading, back with the controls', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      expect(bars.shown, [false]);
+
+      reader.controls!.value = true;
+      await tester.pump();
+      reader.controls!.value = false;
+      await tester.pump();
+      expect(bars.shown, [false, true, false]);
+    });
+
+    testWidgets('comes back on leaving the book', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      await tester.pumpWidget(const SizedBox());
+      expect(bars.shown.last, isTrue);
+    });
+
+    testWidgets('the page does not move when it comes and goes', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      final page = find.byType(PageTurnGestures);
+      final before = tester.getRect(page);
+      // Showing the status bar adds a top inset; the page ignores it.
+      tester.view.padding = const FakeViewPadding(top: 72);
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+      expect(tester.getRect(page), before);
+    });
+
+    test('only a cutout at the top is kept clear', () {
+      MediaQueryData withCutout(Rect bounds) => MediaQueryData(
+        size: const Size(400, 800),
+        displayFeatures: [
+          ui.DisplayFeature(
+            bounds: bounds,
+            type: ui.DisplayFeatureType.cutout,
+            state: ui.DisplayFeatureState.unknown,
+          ),
+        ],
+      );
+      expect(topCutout(const MediaQueryData(size: Size(400, 800))), 0);
+      expect(topCutout(withCutout(const Rect.fromLTRB(180, 0, 220, 40))), 40);
+      // In landscape the cutout is at a side, which SafeArea handles.
+      expect(topCutout(withCutout(const Rect.fromLTRB(0, 300, 40, 500))), 0);
+    });
+  });
+
+  group('page overview', () {
+    bool overview(WidgetTester tester) => tester
+        .widget<PageTurnTransition>(find.byType(PageTurnTransition))
+        .overview;
+
+    ReaderOpen pdfAt(int page) => ReaderOpen(
+      book: sampleBook(format: PublicationFormat.pdf),
+      toc: const [],
+      ready: true,
+      pageCount: 20,
+      supportsProgressionJump: true,
+      position: position('p', page: page),
+    );
+
+    testWidgets('comes with the controls, and stops page gestures', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      expect(overview(tester), isFalse);
+
+      reader.controls!.value = true;
+      await tester.pumpAndSettle();
+      expect(overview(tester), isTrue);
+      expect(
+        tester.widget<PageTurnGestures>(find.byType(PageTurnGestures)).enabled,
+        isFalse,
+      );
+    });
+
+    testWidgets('is not used for scrolling layouts', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        preferences: {'reader.epub.layout': PageLayout.scroll.name},
+      );
+      expect(overview(tester), isFalse);
+    });
+
+    testWidgets('a tap on the page card goes back to reading', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+      );
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const Key('engine-view'))),
+      );
+      await tester.pumpAndSettle();
+      expect(reader.controls!.value, isFalse);
+      expect(overview(tester), isFalse);
+    });
+
+    testWidgets('a tap beside the card turns the page', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+      );
+      final card = tester.getRect(find.byKey(const Key('engine-view')));
+      await tester.tapAt(Offset(card.right + 8, card.center.dy));
+      await settleTurn(tester);
+      expect(controller!.calls, ['forward']);
+      // Still in the overview.
+      expect(reader.controls!.value, isTrue);
+    });
+
+    testWidgets('PDF cards ask for the pages beside the current one', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        pdfAt(5),
+        preferences: {'reader.pdf.cropMargins': false},
+      );
+      await tester.pump();
+      expect(covers.opened, ['book-1']);
+      // Pages 3 to 7, 0-based 2 to 6, without the current one.
+      expect(covers.pagesAsked.toSet(), {2, 3, 5, 6});
+    });
+
+    testWidgets('PDF pages are not drawn until the overview opens', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        pdfAt(5),
+        showControls: false,
+        preferences: {'reader.pdf.cropMargins': false},
+      );
+      expect(covers.opened, isEmpty);
+    });
+
+    testWidgets('while reading a PDF, the pages either side are drawn ahead', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        pdfAt(5),
+        showControls: false,
+        preferences: {'reader.pdf.cropMargins': false},
+      );
+      controller!.report(pdfAt(6));
+      await tester.pump();
+      await tester.pump();
+      expect(covers.opened, ['book-1']);
+      expect(covers.crops, [false]);
+      // Pages 6, 7, 5 and 8 (0-based 5, 6, 4, 7), as sharp as the screen.
+      expect(covers.pagesAsked, [5, 6, 4, 7]);
+      expect(covers.widths.single, greaterThanOrEqualTo(900));
+
+      // The next turn asks only for the one not drawn yet: page 9.
+      controller!.report(pdfAt(7));
+      await tester.pump();
+      await tester.pump();
+      expect(covers.pagesAsked, [5, 6, 4, 7, 8]);
+    });
+
+    group('with margins cropped', () {
+      late Directory folder;
+      late File drawn;
+
+      setUp(() async {
+        folder = await Directory.systemTemp.createTemp('cropped-page');
+        drawn = File('${folder.path}/page.png')..writeAsBytesSync(_onePixelPng);
+      });
+      tearDown(() => folder.delete(recursive: true));
+
+      /// Lets the drawn page be decoded and shown.
+      Future<void> showDrawn(WidgetTester tester) async {
+        // Reading and decoding the file take real time, which only passes
+        // in runAsync; the reader then finds it decoded.
+        await tester.runAsync(
+          () => precacheImage(
+            FileImage(drawn),
+            tester.element(find.byType(ReaderScreen)),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      Finder engine() =>
+          find.byKey(const Key('engine-view'), skipOffstage: false);
+      Finder cropped() => find.byType(ZoomablePdfPage);
+      Finder waiting() =>
+          find.byKey(const ValueKey('reader-cropped-page-waiting'));
+      bool engineHidden(WidgetTester tester) => tester
+          .widget<Offstage>(
+            find
+                .ancestor(
+                  of: engine(),
+                  matching: find.byType(Offstage, skipOffstage: false),
+                )
+                .first,
+          )
+          .offstage;
+
+      testWidgets('the pages are drawn cropped from the start', (tester) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        await tester.pump();
+        expect(covers.crops, [true]);
+        // Until it is drawn, the loading indicator stays: the engine's
+        // uncropped page never shows.
+        expect(covers.pagesAsked, contains(4));
+        expect(engineHidden(tester), isTrue);
+        expect(waiting(), findsOneWidget);
+        expect(cropped(), findsNothing);
+      });
+
+      testWidgets('a page that cannot be drawn shows the engine\'s own', (
+        tester,
+      ) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.pagesFail = true;
+        controller!.report(pdfAt(6));
+        await tester.pump();
+        await tester.pump();
+        expect(waiting(), findsNothing);
+        expect(engineHidden(tester), isFalse);
+      });
+
+      testWidgets('when pages cannot be drawn at all, the engine shows', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          pdfAt(5),
+          showControls: false,
+          setUpCovers: (covers) => covers.openFails = true,
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(waiting(), findsNothing);
+        expect(engineHidden(tester), isFalse);
+      });
+
+      testWidgets('the drawn page covers the engine, which is kept', (
+        tester,
+      ) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        expect(cropped(), findsOneWidget);
+        expect(engine(), findsOneWidget);
+        expect(engineHidden(tester), isTrue);
+      });
+
+      testWidgets('a tap in the middle shows and hides the controls', (
+        tester,
+      ) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        expect(cropped(), findsOneWidget);
+        await tester.tap(cropped());
+        await tester.pump();
+        expect(reader.controls!.value, isTrue);
+      });
+
+      testWidgets('a tap at the side turns the page instead', (tester) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        final page = tester.getRect(cropped());
+        await tester.tapAt(Offset(page.right - 10, page.center.dy));
+        await settleTurn(tester);
+        expect(controller!.calls, ['forward']);
+        expect(reader.controls!.value, isFalse);
+      });
+
+      testWidgets('a quick swipe turns the page, not the zoom', (tester) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        // Two big steps, as a fast swipe arrives.
+        final centre = tester.getCenter(cropped());
+        final swipe = await tester.startGesture(centre, pointer: 31);
+        await swipe.moveBy(const Offset(-150, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        await swipe.moveBy(const Offset(-150, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        await swipe.up();
+        await settleTurn(tester);
+        expect(controller!.calls, ['forward']);
+      });
+
+      testWidgets('zoomed in, the page does not turn; the next one is not '
+          'zoomed', (tester) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        bool turnsEnabled() => tester
+            .widget<PageTurnGestures>(find.byType(PageTurnGestures))
+            .enabled;
+        expect(turnsEnabled(), isTrue);
+
+        final centre = tester.getCenter(cropped());
+        final left = await tester.startGesture(
+          centre - const Offset(20, 0),
+          pointer: 21,
+        );
+        final right = await tester.startGesture(
+          centre + const Offset(20, 0),
+          pointer: 22,
+        );
+        for (var step = 1; step <= 4; step++) {
+          await left.moveTo(centre - Offset(20.0 + 15 * step, 0));
+          await right.moveTo(centre + Offset(20.0 + 15 * step, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await left.up();
+        await right.up();
+        await tester.pumpAndSettle();
+        expect(turnsEnabled(), isFalse);
+
+        final page = tester.getRect(cropped());
+        await tester.tapAt(Offset(page.right - 10, page.center.dy));
+        await tester.pumpAndSettle();
+        expect(controller!.calls, isEmpty);
+        // Like a tap anywhere else on the page, it shows the controls.
+        expect(reader.controls!.value, isTrue);
+        reader.controls!.value = false;
+        await tester.pumpAndSettle();
+
+        // Turned another way (the bottom bar): the new page starts whole.
+        controller!.report(pdfAt(7));
+        await tester.pump();
+        expect(turnsEnabled(), isTrue);
+      });
+
+      testWidgets('switching cropping off draws the pages again', (
+        tester,
+      ) async {
+        await pump(tester, pdfAt(5), showControls: false);
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        expect(cropped(), findsOneWidget);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ReaderScreen)),
+        );
+        final notifier = container.read(readerPreferencesProvider.notifier);
+        await notifier.save(
+          container
+              .read(readerPreferencesProvider)
+              .copyWith(pdfCropMargins: false),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(covers.closed, 1);
+        expect(cropped(), findsNothing);
+        expect(engineHidden(tester), isFalse);
+
+        // Drawn again, whole, for the next turn.
+        controller!.report(pdfAt(7));
+        await tester.pump();
+        await tester.pump();
+        expect(covers.crops, [true, false]);
+      });
+
+      testWidgets('scrolling PDFs are not cropped', (tester) async {
+        await pump(
+          tester,
+          pdfAt(5),
+          showControls: false,
+          preferences: {'reader.pdf.layout': PageLayout.scroll.name},
+        );
+        covers.drawn = drawn;
+        controller!.report(pdfAt(6));
+        await showDrawn(tester);
+        expect(covers.opened, isEmpty);
+        expect(cropped(), findsNothing);
+      });
+    });
+
+    testWidgets('scrolling PDFs are not drawn ahead', (tester) async {
+      await pump(
+        tester,
+        pdfAt(5),
+        showControls: false,
+        preferences: {'reader.pdf.layout': PageLayout.scroll.name},
+      );
+      controller!.report(pdfAt(6));
+      await tester.pump();
+      await tester.pump();
+      expect(covers.opened, isEmpty);
+    });
+
+    testWidgets('the scrubber offers the way back after a jump', (
+      tester,
+    ) async {
+      await pump(tester, pdfAt(5));
+      expect(find.byKey(const ValueKey('scrubber-origin')), findsNothing);
+      // The engine reports a new page after a jump.
+      controller!.state = pdfAt(12);
+      await tester.pump();
+      expect(find.byTooltip('Back to page 5 of 20'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to page 5 of 20'));
+      await tester.pump();
+      expect(controller!.calls, ['locator:p']);
     });
   });
 }
+
+/// A white PNG of one pixel.
+final _onePixelPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',
+);

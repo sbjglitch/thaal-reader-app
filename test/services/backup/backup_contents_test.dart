@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thaal/core/errors/app_errors.dart';
+import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/library_snapshot.dart';
 import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/services/backup/backup_contents.dart';
@@ -114,6 +115,62 @@ void main() {
     expect(contents.records.bookmarks.single.locator, sampleLocator());
     expect(contents.records.memberships.single.addedAt, fixedTime);
     expect(contents.preferences, {'app.theme': 'dark'});
+  });
+
+  group('dark PDF style', () {
+    PdfDarkStyle parsedWith(
+      void Function(Map<String, Object?> book) edit, {
+      LibrarySnapshot? snapshot,
+    }) {
+      final built = build(
+        snapshot ?? sample(),
+        edit: (j) => edit(first(j, BackupFormat.booksPath)),
+      );
+      return parseBackupContents(
+        built.manifest,
+        built.datasets,
+      ).records.books.single.pdfDarkStyle;
+    }
+
+    test('round-trips', () {
+      final snapshot = sample();
+      final kept = LibrarySnapshot(
+        books: [
+          snapshot.books.single.copyWith(pdfDarkStyle: PdfDarkStyle.keepColors),
+        ],
+        progress: snapshot.progress,
+        bookmarks: snapshot.bookmarks,
+        highlights: snapshot.highlights,
+        collections: snapshot.collections,
+        memberships: snapshot.memberships,
+      );
+      expect(parsedWith((_) {}, snapshot: kept), PdfDarkStyle.keepColors);
+    });
+
+    test('older backups without it get the default', () {
+      expect(
+        parsedWith((book) => book.remove('pdfDarkStyle')),
+        PdfDarkStyle.invertAll,
+      );
+    });
+
+    test('a value from a newer build falls back to the default', () {
+      expect(
+        parsedWith((book) => book['pdfDarkStyle'] = 'sepiaTone'),
+        PdfDarkStyle.invertAll,
+      );
+    });
+
+    test('a value of the wrong type is rejected', () {
+      final built = build(
+        sample(),
+        edit: (j) => first(j, BackupFormat.booksPath)['pdfDarkStyle'] = 3,
+      );
+      expect(
+        () => parseBackupContents(built.manifest, built.datasets),
+        throwsKind(BackupErrorKind.invalidArchive),
+      );
+    });
   });
 
   test('rejects broken records', () {

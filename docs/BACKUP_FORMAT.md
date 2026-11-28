@@ -26,8 +26,10 @@ Where they differ from the illustrative examples below, the notes apply.
 -   `preferences.json` is present only when `preferencesIncluded` is true.
     Its `records` object uses the app's storage keys (`app.theme`,
     `reader.theme`, `reader.epub.fontScale`, `reader.epub.layout`,
-    `reader.pdf.layout`, `reader.pdf.fit`, `reader.epub.pageMargins`,
-    `reader.epub.textAlignment`, `reader.epub.fontFace`,
+    `reader.pdf.layout`, `reader.pdf.fit`, `reader.pdf.theme`,
+    `reader.pdf.cropMargins`, `reader.epub.pageMargins`,
+    `reader.epub.verticalMargins`, `reader.epub.textAlignment`, `reader.epub.fontFace`,
+    `reader.pageTurn`,
     `library.layout`, `library.sort`);
     only these allowlisted keys are written. Values
     are validated on restore, and an invalid or unknown value is
@@ -37,7 +39,12 @@ Where they differ from the illustrative examples below, the notes apply.
     `reader.epub.pageMargins` (0.5--2.0) and `reader.epub.textAlignment`
     (`original`, `start`, `justify`) and `reader.epub.fontFace`
     (`original`, `serif`, `sansSerif`) were added later too; an older
-    build ignores them.
+    build ignores them. `reader.epub.verticalMargins` (0--64, logical
+    pixels above and below the page) and `reader.pdf.theme` (`light`,
+    `dark`) were added in the same way, and so was `reader.pageTurn`
+    (`slide`, `cover`, `curl`, `none`). `reader.pdf.cropMargins` (a
+    JSON `true` or `false`, whether PDF pages are cropped to their print)
+    was added the same way; any other value is skipped.
     The reading brightness (`reader.brightness.*`) is deliberately not
     written: it is a device-specific setting (§6), because the right
     level depends on the screen.
@@ -333,11 +340,19 @@ Example:
       "addedAt": "2026-10-01T10:00:00.000Z",
       "lastOpenedAt": "2026-11-07T12:30:00.000Z",
       "updatedAt": "2026-11-07T12:30:00.000Z",
-      "metadata": null
+      "metadata": null,
+      "pdfDarkStyle": "invert"
     }
   ]
 }
 ```
+
+`pdfDarkStyle` (`invert` or `keepColors`) was added on 12 Nov 2026 with
+database version 2; the dataset `schemaVersion` stays 1 because the
+field is optional. A record without it, from an earlier build, restores
+as `invert`. A string this build does not know, from a later build, also
+restores as `invert` rather than rejecting the backup; any other type is
+invalid. Earlier builds ignore the field.
 
 For library-only backups, set `file.included` to `false` and omit
 `archivePath`, `sizeBytes`, and `sha256`. Do not export the original

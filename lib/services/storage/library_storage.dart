@@ -126,6 +126,21 @@ class LibraryStorage {
     });
   }
 
+  /// The path [fileName] would have inside [stagingArea].
+  ManagedPath stagedFile(ManagedPath stagingArea, String fileName) {
+    _requireWithin(stagingArea, stagingDir);
+    return ManagedPath.join([...stagingArea.segments, fileName]);
+  }
+
+  /// Deletes one file under `books/`. Idempotent.
+  Future<void> deleteBookFile(ManagedPath path) async {
+    _requireWithin(path, booksDir);
+    await _io('delete book file', () async {
+      final target = file(path);
+      if (await target.exists()) await target.delete();
+    });
+  }
+
   /// Removes a staging area and everything in it. Idempotent.
   Future<void> discardStagingArea(ManagedPath stagingArea) async {
     _requireWithin(stagingArea, stagingDir);

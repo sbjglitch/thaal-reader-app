@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_readium/flutter_readium.dart' show FlutterReadium;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -21,11 +22,23 @@ import 'app.dart';
 import 'providers.dart';
 import 'theme/app_theme.dart';
 
+/// Adds the bundled fonts' licences to the app's licence page.
+void registerFontLicences() {
+  LicenseRegistry.addLicense(() async* {
+    for (final font in const ['Fraunces', 'Inter']) {
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/$font-OFL.txt'));
+    }
+  });
+}
+
 /// Starts the app: installs global error handlers, opens app-private storage
 /// and the database, then runs [ThaalApp] inside the Riverpod scope.
 /// Nothing here touches the network.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicences();
   final logger = AppLogger();
   installErrorHandlers(logger);
   logger.info('bootstrap.started');
@@ -95,7 +108,7 @@ class _StartupFailureApp extends StatelessWidget {
       home: const Scaffold(
         body: SafeArea(
           child: AppErrorState(
-            title: 'Thaal could not start',
+            title: 'Reado could not start',
             message:
                 'Local storage could not be opened. Close the app and try '
                 'again. If this keeps happening, check that your device has '

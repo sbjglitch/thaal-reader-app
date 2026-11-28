@@ -100,6 +100,7 @@ void main() {
         expect(map.resourceCount, 2);
         // a: 1 position; b: stored, so its full length counts.
         final bPositions = (utf8.encode(varied).length / 1024).ceil();
+        expect(map.total, 1 + bPositions);
         expect(map.resolve(1 / (1 + bPositions)), isAt(1, 0));
       },
     );

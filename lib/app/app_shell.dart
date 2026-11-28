@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/widgets/app_icons.dart';
+
 /// Bottom-navigation shell for the four primary destinations (UI/UX §6.1).
 /// Each branch keeps its own navigator, so switching tabs preserves state.
 class AppShell extends StatelessWidget {
@@ -10,23 +12,19 @@ class AppShell extends StatelessWidget {
 
   static const _destinations = [
     NavigationDestination(
-      icon: Icon(Icons.auto_stories_outlined),
-      selectedIcon: Icon(Icons.auto_stories),
+      icon: AppIcon(AppIconGlyph.library),
       label: 'Library',
     ),
     NavigationDestination(
-      icon: Icon(Icons.collections_bookmark_outlined),
-      selectedIcon: Icon(Icons.collections_bookmark),
+      icon: AppIcon(AppIconGlyph.collections),
       label: 'Collections',
     ),
     NavigationDestination(
-      icon: Icon(Icons.bookmark_border),
-      selectedIcon: Icon(Icons.bookmark),
+      icon: AppIcon(AppIconGlyph.bookmarks),
       label: 'Bookmarks',
     ),
     NavigationDestination(
-      icon: Icon(Icons.settings_outlined),
-      selectedIcon: Icon(Icons.settings),
+      icon: AppIcon(AppIconGlyph.settings),
       label: 'Settings',
     ),
   ];

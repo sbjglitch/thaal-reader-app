@@ -6,48 +6,81 @@ import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_color_tokens.dart';
 import '../../../domain/entities/book.dart';
+import '../../../domain/entities/reading_data.dart';
+import '../../collections/application/collections.dart';
+import '../../collections/presentation/collection_dialogs.dart';
+import 'cover_actions.dart';
 
 /// Contextual actions for a book (UI/UX §6.2: bottom sheet for actions that
-/// do not need a full screen). Only actions that work today are listed;
-/// open, edit metadata and add-to-collection arrive with their milestones.
+/// do not need a full screen). Only actions that work today are listed.
+/// From a collection's screen, [inCollection] adds a remove-from-collection
+/// action.
 Future<void> showBookActions(
   BuildContext context,
   WidgetRef ref,
-  Book book,
-) async {
+  Book book, {
+  Collection? inCollection,
+}) async {
+  // Above the bottom navigation, like every sheet in the tabs.
   final action = await showModalBottomSheet<_BookAction>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
+    // Scrolls when the actions do not fit (small phones, large text).
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            title: Text(
-              book.title,
-              style: Theme.of(context).textTheme.titleMedium,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                book.title,
+                style: Theme.of(context).textTheme.titleMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('Details'),
-            onTap: () => Navigator.of(context).pop(_BookAction.details),
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.delete_outline,
-              color: context.colorTokens.danger,
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Details'),
+              onTap: () => Navigator.of(context).pop(_BookAction.details),
             ),
-            title: Text(
-              'Remove from library',
-              style: TextStyle(color: context.colorTokens.danger),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit details'),
+              onTap: () => Navigator.of(context).pop(_BookAction.edit),
             ),
-            onTap: () => Navigator.of(context).pop(_BookAction.remove),
-          ),
-        ],
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('Change cover'),
+              onTap: () => Navigator.of(context).pop(_BookAction.cover),
+            ),
+            ListTile(
+              leading: const Icon(Icons.collections_bookmark_outlined),
+              title: const Text('Add to collection…'),
+              onTap: () => Navigator.of(context).pop(_BookAction.collections),
+            ),
+            if (inCollection != null)
+              ListTile(
+                leading: const Icon(Icons.playlist_remove),
+                title: const Text('Remove from this collection'),
+                onTap: () =>
+                    Navigator.of(context).pop(_BookAction.leaveCollection),
+              ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: context.colorTokens.danger,
+              ),
+              title: Text(
+                'Remove from library',
+                style: TextStyle(color: context.colorTokens.danger),
+              ),
+              onTap: () => Navigator.of(context).pop(_BookAction.remove),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -55,6 +88,14 @@ Future<void> showBookActions(
   switch (action) {
     case _BookAction.details:
       await context.push(AppRoutes.bookDetailsLocation(book.id));
+    case _BookAction.edit:
+      await context.push(AppRoutes.bookEditLocation(book.id));
+    case _BookAction.cover:
+      await showChangeCover(context, ref, book);
+    case _BookAction.collections:
+      await showAddToCollectionSheet(context, ref, book);
+    case _BookAction.leaveCollection:
+      await _removeFromCollection(context, ref, book, inCollection!);
     case _BookAction.remove:
       await confirmAndRemoveBook(context, ref, book);
     case null:
@@ -62,7 +103,46 @@ Future<void> showBookActions(
   }
 }
 
-enum _BookAction { details, remove }
+enum _BookAction { details, edit, cover, collections, leaveCollection, remove }
+
+/// Takes [book] out of [collection]; the book stays in the library, so
+/// there is no confirmation, only an undo.
+Future<void> _removeFromCollection(
+  BuildContext context,
+  WidgetRef ref,
+  Book book,
+  Collection collection,
+) async {
+  final actions = ref.read(collectionActionsProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await actions.removeBook(collection.id, book.id);
+  } on Object {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('The book could not be removed from this collection.'),
+      ),
+    );
+    return;
+  }
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text('Removed from “${collection.name}”.'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => actions
+            .addBook(collection.id, book.id)
+            .catchError(
+              (Object _) => messenger.showSnackBar(
+                const SnackBar(
+                  content: Text('The book could not be put back.'),
+                ),
+              ),
+            ),
+      ),
+    ),
+  );
+}
 
 /// Asks for confirmation, then removes [book]. Returns true when removed.
 ///
@@ -79,7 +159,7 @@ Future<bool> confirmAndRemoveBook(
     builder: (context) => AlertDialog(
       title: const Text('Remove from library?'),
       content: Text(
-        '“${book.title}” and its copy in Thaal will be deleted, along with '
+        '“${book.title}” and its copy in Reado will be deleted, along with '
         'its reading progress, bookmarks and highlights. This cannot be '
         'undone.\n\nThe original file on your device is not affected.',
       ),

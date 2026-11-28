@@ -75,8 +75,8 @@ phone; Google Play rejects such uploads.
 | Permissions | none |
 | Android backup | off (`allowBackup="false"`, data extraction rules exclude everything) |
 | Code shrinking | R8, Flutter defaults |
-| Launch screen | app background colour (`#FFFFFF` light, `#121416` dark), launcher icon on Android 12+ |
-| App icon | Flutter default; replace before release (§5) |
+| Launch screen | app background colour (`#F8F4EB` light, `#1A1512` dark), app icon on Android 12+ |
+| App icon | `branding/app_icon.png`; Android icons generated with `swift tool/make_android_icons.swift` (rerun after changing the artwork) |
 
 ## 4. Store listing draft
 
@@ -102,8 +102,8 @@ phone; Google Play rejects such uploads.
 >
 > Thaal does not open DRM-protected books.
 
-Assets still needed: app icon (512×512), feature graphic (1024×500), at
-least two phone screenshots.
+Store icon: `branding/play_store_icon_512.png`. Assets still needed:
+feature graphic (1024×500), at least two phone screenshots.
 
 ## 5. Privacy
 
@@ -137,8 +137,9 @@ at a public URL (for example a GitHub Pages page).
 
 ## 6. Before the first public release
 
--   Replace the launcher icon with the final design (adaptive icon with
-    a monochrome layer for Android 13 themed icons).
+-   Optional: a monochrome icon layer, so the icon follows the user's
+    theme when Android 13+ themed icons are on. It needs the swirl alone
+    as a single-colour shape.
 -   Complete the Milestone 7 reliability checks in
     `IMPLEMENTATION_PLAN.md`.
 -   Run the internal and closed testing tracks.

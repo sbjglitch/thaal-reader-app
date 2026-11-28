@@ -11,7 +11,9 @@ import '../application/reader_preferences_controller.dart';
 
 /// Reading settings for the open book's format (UI/UX §7.6). Only options
 /// the engine supports for that format are shown; changes apply at once and
-/// apply to every book.
+/// apply to every book. The sheet opens at half height over an undimmed
+/// page, so the effect of a change can be seen while choosing; it can be
+/// dragged up for the rest.
 Future<void> showReaderSettingsSheet(
   BuildContext context, {
   required ReaderRequest request,
@@ -21,7 +23,18 @@ Future<void> showReaderSettingsSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => ReaderSettingsSheet(request: request, format: format),
+    barrierColor: Colors.transparent,
+    builder: (_) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.5,
+      minChildSize: 0.3,
+      maxChildSize: 0.9,
+      builder: (_, scrollController) => ReaderSettingsSheet(
+        request: request,
+        format: format,
+        scrollController: scrollController,
+      ),
+    ),
   );
 }
 
@@ -30,10 +43,12 @@ class ReaderSettingsSheet extends ConsumerStatefulWidget {
     super.key,
     required this.request,
     required this.format,
+    this.scrollController,
   });
 
   final ReaderRequest request;
   final PublicationFormat format;
+  final ScrollController? scrollController;
 
   @override
   ConsumerState<ReaderSettingsSheet> createState() =>
@@ -45,6 +60,7 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
   /// is not reflowed on every step.
   double? _draggingScale;
   double? _draggingMargins;
+  double? _draggingVertical;
 
   Future<void> _update(ReaderPreferences preferences) async {
     final applied = await ref
@@ -57,12 +73,28 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
     }
   }
 
+  Future<void> _setPdfDarkStyle(PdfDarkStyle style) async {
+    final saved = await ref
+        .read(readerControllerProvider(widget.request).notifier)
+        .setPdfDarkStyle(style);
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('That setting could not be saved.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(readerPreferencesProvider);
     final text = Theme.of(context).textTheme;
     final isEpub = widget.format == PublicationFormat.epub;
     final pageFit = ref.read(publicationReaderProvider).supportsPdfPageFit;
+    // Cropping shows pages the app draws itself, which needs the platform's
+    // page drawing.
+    final canCrop = ref.read(pdfPageRendererProvider).isSupported;
+    final reader = ref.watch(readerControllerProvider(widget.request));
+    final pdfDarkStyle = reader is ReaderOpen ? reader.book.pdfDarkStyle : null;
 
     Widget heading(String label) => Padding(
       padding: const EdgeInsets.only(
@@ -91,7 +123,8 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
       );
     }
 
-    /// A slider for a relative setting, shown and announced as a percentage.
+    /// A slider for a setting, shown as [display] (a percentage by default)
+    /// and announced as [announce].
     Widget percentSlider({
       required String name,
       required double min,
@@ -100,8 +133,12 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
       required double value,
       required ValueChanged<double?> onDragging,
       required ReaderPreferences Function(double value) changed,
+      String Function(double value)? display,
+      String Function(double value)? announce,
     }) {
-      final percent = '${(value * 100).round()}%';
+      final show = display ?? (value) => '${(value * 100).round()}%';
+      final say = announce ?? (value) => '${(value * 100).round()} percent';
+      final percent = show(value);
       return Row(
         children: [
           Expanded(
@@ -111,8 +148,7 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
               divisions: divisions,
               value: value,
               label: percent,
-              semanticFormatterCallback: (value) =>
-                  '$name ${(value * 100).round()} percent',
+              semanticFormatterCallback: (value) => '$name ${say(value)}',
               onChanged: (value) => setState(() => onDragging(value)),
               onChangeEnd: (value) async {
                 await _update(changed(value));
@@ -134,8 +170,25 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
       );
     }
 
+    // How pages move when turned; shared by both formats, and only for
+    // pages (a scrolling layout has no turns).
+    List<Widget> pageTurn() => [
+      heading('Page turn animation'),
+      choice<PageTurnStyle>(
+        const [
+          (PageTurnStyle.slide, 'Slide'),
+          (PageTurnStyle.cover, 'Cover'),
+          (PageTurnStyle.curl, 'Curl'),
+          (PageTurnStyle.none, 'None'),
+        ],
+        preferences.pageTurn,
+        (style) => _update(preferences.copyWith(pageTurn: style)),
+      ),
+    ];
+
     return SafeArea(
       child: SingleChildScrollView(
+        controller: widget.scrollController,
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenEdge,
           0,
@@ -177,15 +230,30 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
                 onDragging: (value) => _draggingScale = value,
                 changed: (value) => preferences.copyWith(fontScale: value),
               ),
-              heading('Margins'),
+              heading('Side margins'),
               percentSlider(
-                name: 'Margins',
+                name: 'Side margins',
                 min: ReaderPreferences.minPageMargins,
                 max: ReaderPreferences.maxPageMargins,
                 divisions: 6,
                 value: _draggingMargins ?? preferences.pageMargins,
                 onDragging: (value) => _draggingMargins = value,
                 changed: (value) => preferences.copyWith(pageMargins: value),
+              ),
+              heading('Top and bottom margins'),
+              percentSlider(
+                name: 'Top and bottom margins',
+                min: ReaderPreferences.minVerticalMargins,
+                max: ReaderPreferences.maxVerticalMargins,
+                divisions: 8,
+                value: _draggingVertical ?? preferences.verticalMargins,
+                onDragging: (value) => _draggingVertical = value,
+                changed: (value) =>
+                    preferences.copyWith(verticalMargins: value),
+                // Space in logical pixels; "None" reads better than 0.
+                display: (value) => value == 0 ? 'None' : '${value.round()}',
+                announce: (value) =>
+                    value == 0 ? 'none' : '${value.round()} points',
               ),
               heading('Text alignment'),
               choice<TextAlignment>(
@@ -207,7 +275,36 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
                 preferences.epubLayout,
                 (layout) => _update(preferences.copyWith(epubLayout: layout)),
               ),
+              if (preferences.epubLayout == PageLayout.paginated) ...pageTurn(),
             ] else ...[
+              heading('Theme'),
+              choice<PdfTheme>(
+                const [(PdfTheme.light, 'Light'), (PdfTheme.dark, 'Dark')],
+                preferences.pdfTheme,
+                (theme) => _update(preferences.copyWith(pdfTheme: theme)),
+              ),
+              if (preferences.pdfTheme == PdfTheme.dark &&
+                  pdfDarkStyle != null) ...[
+                heading('Pictures in this book'),
+                choice<PdfDarkStyle>(
+                  const [
+                    (PdfDarkStyle.invertAll, 'Invert all'),
+                    (PdfDarkStyle.keepColors, 'Keep colours'),
+                  ],
+                  pdfDarkStyle,
+                  _setPdfDarkStyle,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.space8),
+                  child: Text(switch (pdfDarkStyle) {
+                    PdfDarkStyle.invertAll =>
+                      'Every colour is inverted, pictures included.',
+                    PdfDarkStyle.keepColors =>
+                      'Pictures keep their colours, but their light and '
+                          'dark parts swap.',
+                  }, style: text.bodySmall),
+                ),
+              ],
               heading('Page turning'),
               choice<PageLayout>(
                 const [
@@ -217,7 +314,26 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
                 preferences.pdfLayout,
                 (layout) => _update(preferences.copyWith(pdfLayout: layout)),
               ),
-              if (pageFit) ...[
+              if (preferences.pdfLayout == PageLayout.paginated) ...[
+                ...pageTurn(),
+                if (canCrop)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Crop margins'),
+                    subtitle: const Text(
+                      'Trims the blank border around the text, so it fills '
+                      'the screen.',
+                    ),
+                    value: preferences.pdfCropMargins,
+                    onChanged: (crop) =>
+                        _update(preferences.copyWith(pdfCropMargins: crop)),
+                  ),
+              ],
+              // A cropped page is always shown whole.
+              if (pageFit &&
+                  !(canCrop &&
+                      preferences.pdfLayout == PageLayout.paginated &&
+                      preferences.pdfCropMargins)) ...[
                 heading('Page fit'),
                 choice<PdfPageFit>(
                   const [
@@ -250,12 +366,17 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
             fontScale: defaults.fontScale,
             epubLayout: defaults.epubLayout,
             pageMargins: defaults.pageMargins,
+            verticalMargins: defaults.verticalMargins,
             textAlignment: defaults.textAlignment,
             fontFace: defaults.fontFace,
+            pageTurn: defaults.pageTurn,
           )
         : current.copyWith(
+            pdfTheme: defaults.pdfTheme,
             pdfLayout: defaults.pdfLayout,
             pdfFit: defaults.pdfFit,
+            pdfCropMargins: defaults.pdfCropMargins,
+            pageTurn: defaults.pageTurn,
           );
   }
 }
@@ -280,39 +401,61 @@ class _BrightnessControlState extends ConsumerState<_BrightnessControl> {
   Widget build(BuildContext context) {
     final brightness = ref.watch(readerBrightnessProvider);
     final level = _dragging ?? brightness.level;
+    final followsSystem = brightness.followsSystem && _dragging == null;
     String percent(double value) => '${(value * 100).round()}%';
+    final colors = context.colorTokens;
+    // While the system decides, the slider is shown muted: its position is
+    // the level last chosen, not the screen's current brightness.
+    final slider = SliderTheme.of(context).copyWith(
+      activeTrackColor: followsSystem ? colors.textTertiary : null,
+      thumbColor: followsSystem ? colors.textTertiary : null,
+    );
     return Column(
       children: [
         Row(
           children: [
             const ExcludeSemantics(child: Icon(Icons.brightness_low)),
             Expanded(
-              child: Slider(
-                min: ReaderBrightness.minLevel,
-                max: ReaderBrightness.maxLevel,
-                value: level,
-                label: percent(level),
-                semanticFormatterCallback: (value) =>
-                    'Brightness ${percent(value)}',
-                onChanged: (value) {
-                  setState(() => _dragging = value);
-                  _controller.preview(value);
-                },
-                onChangeEnd: (value) async {
-                  await _controller.save(
-                    ReaderBrightness(followsSystem: false, level: value),
-                  );
-                  if (mounted) setState(() => _dragging = null);
-                },
+              child: SliderTheme(
+                data: slider,
+                child: Slider(
+                  min: ReaderBrightness.minLevel,
+                  max: ReaderBrightness.maxLevel,
+                  value: level,
+                  label: percent(level),
+                  semanticFormatterCallback: (value) => followsSystem
+                      ? 'Brightness, matching the system'
+                      : 'Brightness ${percent(value)}',
+                  onChanged: (value) {
+                    setState(() => _dragging = value);
+                    _controller.preview(value);
+                  },
+                  onChangeEnd: (value) async {
+                    await _controller.save(
+                      ReaderBrightness(followsSystem: false, level: value),
+                    );
+                    if (mounted) setState(() => _dragging = null);
+                  },
+                ),
               ),
             ),
             const ExcludeSemantics(child: Icon(Icons.brightness_high)),
+            SizedBox(
+              width: 56,
+              child: ExcludeSemantics(
+                child: Text(
+                  followsSystem ? 'Auto' : percent(level),
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+            ),
           ],
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Match system brightness'),
-          value: brightness.followsSystem && _dragging == null,
+          value: followsSystem,
           onChanged: (follows) => _controller.save(
             ReaderBrightness(followsSystem: follows, level: brightness.level),
           ),

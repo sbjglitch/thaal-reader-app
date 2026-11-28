@@ -13,9 +13,13 @@ abstract final class BackupPreferences {
     'reader.epub.layout': String,
     'reader.pdf.layout': String,
     'reader.pdf.fit': String,
+    'reader.pdf.theme': String,
+    'reader.pdf.cropMargins': bool,
     'reader.epub.pageMargins': double,
+    'reader.epub.verticalMargins': double,
     'reader.epub.textAlignment': String,
     'reader.epub.fontFace': String,
+    'reader.pageTurn': String,
     'library.layout': String,
     'library.sort': String,
   };
@@ -28,8 +32,10 @@ abstract final class BackupPreferences {
     'reader.epub.layout': {'paginated', 'scroll'},
     'reader.pdf.layout': {'paginated', 'scroll'},
     'reader.pdf.fit': {'width', 'page'},
+    'reader.pdf.theme': {'light', 'dark'},
     'reader.epub.textAlignment': {'original', 'start', 'justify'},
     'reader.epub.fontFace': {'original', 'serif', 'sansSerif'},
+    'reader.pageTurn': {'slide', 'cover', 'curl', 'none'},
     'library.layout': {'list', 'grid'},
     'library.sort': {'recentlyAdded', 'recentlyOpened', 'title', 'progress'},
   };
@@ -39,6 +45,7 @@ abstract final class BackupPreferences {
   static const Map<String, (double, double)> allowedRanges = {
     'reader.epub.fontScale': (0.8, 2.0),
     'reader.epub.pageMargins': (0.5, 2.0),
+    'reader.epub.verticalMargins': (0.0, 64.0),
   };
 
   /// The allowlisted settings that are set and have the expected type.
@@ -61,6 +68,7 @@ abstract final class BackupPreferences {
           ? value
           : null;
     }
+    if (type == bool) return value is bool ? value : null;
     if (type == double && value is num) {
       final number = value.toDouble();
       final (min, max) = allowedRanges[key]!;
@@ -83,6 +91,7 @@ extension BackupPreferencesRestore on SharedPreferences {
       final saved = switch (valid) {
         final String text => await setString(key, text),
         final double number => await setDouble(key, number),
+        final bool flag => await setBool(key, flag),
         _ => false,
       };
       if (!saved) throw StateError('preference write failed');

@@ -50,7 +50,7 @@ class BookListItem extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BookCover(format: book.format, file: item.coverFile),
+                    BookCover(book: book, file: item.coverFile),
                     const SizedBox(width: AppSpacing.space16),
                     Expanded(
                       child: Column(

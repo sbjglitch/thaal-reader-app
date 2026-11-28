@@ -185,6 +185,9 @@ class _Results extends StatelessWidget {
           ),
           Expanded(
             child: ListView.builder(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: results.length,
               itemBuilder: (context, index) =>
                   SearchResultTile(result: results[index]),
