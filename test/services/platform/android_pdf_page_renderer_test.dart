@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thaal/core/errors/app_errors.dart';
 import 'package:thaal/domain/entities/pdf_page_region.dart';
+import 'package:thaal/domain/entities/pdf_page_text.dart';
 import 'package:thaal/services/platform/android_pdf_page_renderer.dart';
 
 void main() {
@@ -125,4 +128,89 @@ void main() {
     );
     expect(calls, isEmpty);
   });
+
+  test('reads page text and selections with their boxes', () async {
+    answer = (call) => switch (call.method) {
+      'openSession' => {'session': 7, 'pageCount': 12, 'textSupported': true},
+      'pageText' => {
+        'runs': [
+          {
+            'text': 'Hello world',
+            'bounds': Float64List.fromList([0.1, 0.1, 0.5, 0.12]),
+          },
+          {
+            'text': 'Two boxes',
+            // A second box that is empty, and one that spills off the page.
+            'bounds': [
+              0.1,
+              0.2,
+              0.3,
+              0.22,
+              0.4,
+              0.2,
+              0.4,
+              0.22,
+              0.9,
+              0.3,
+              1.2,
+              0.32,
+            ],
+          },
+        ],
+      },
+      'selectText' => {
+        'text': 'world',
+        'bounds': Float64List.fromList([0.3, 0.1, 0.5, 0.12]),
+      },
+      _ => null,
+    };
+    final session = await renderer.openSession('/b.pdf');
+    expect(session.supportsText, isTrue);
+
+    final runs = await session.pageText(2);
+    expect(calls.last.arguments, {'session': 7, 'page': 2});
+    expect(runs.map((run) => run.text), ['Hello world', 'Two boxes']);
+    expect(runs.first.boxes, [const PdfPageRegion(0.1, 0.1, 0.5, 0.12)]);
+    expect(runs.last.boxes, [
+      const PdfPageRegion(0.1, 0.2, 0.3, 0.22),
+      const PdfPageRegion(0.9, 0.3, 1, 0.32),
+    ]);
+
+    final selection = await session.selectText(
+      2,
+      const PdfPagePoint(0.4, 0.11),
+      const PdfPagePoint(0.4, 0.11),
+    );
+    expect(calls.last.arguments, {
+      'session': 7,
+      'page': 2,
+      'start': [0.4, 0.11],
+      'stop': [0.4, 0.11],
+    });
+    expect(selection?.text, 'world');
+    expect(selection?.boxes.single, const PdfPageRegion(0.3, 0.1, 0.5, 0.12));
+  });
+
+  test(
+    'no text under the finger is no selection; text needs Android 15',
+    () async {
+      answer = (call) => switch (call.method) {
+        'openSession' => {'session': 7, 'pageCount': 12},
+        'selectText' => null,
+        'pageText' => PlatformException(code: 'unsupported'),
+        _ => null,
+      };
+      final session = await renderer.openSession('/b.pdf');
+      expect(session.supportsText, isFalse);
+      expect(
+        await session.selectText(
+          0,
+          const PdfPagePoint(0, 0),
+          const PdfPagePoint(1, 1),
+        ),
+        isNull,
+      );
+      await expectLater(session.pageText(0), throwsA(isA<CoverError>()));
+    },
+  );
 }

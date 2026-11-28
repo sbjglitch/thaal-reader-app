@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/errors/app_errors.dart';
 import '../../domain/entities/pdf_page_region.dart';
+import '../../domain/entities/pdf_page_text.dart';
 import '../../domain/services/pdf_page_renderer.dart';
 
 /// Android's `PdfRenderer` through a small channel in MainActivity. iOS
@@ -56,7 +57,12 @@ class AndroidPdfPageRenderer implements PdfPageRenderer {
     if (id is! int || pages is! int) {
       throw const CoverError(CoverErrorKind.pageUnavailable, 'no session');
     }
-    return _AndroidPdfDrawingSession(this, id, pages);
+    return _AndroidPdfDrawingSession(
+      this,
+      id,
+      pages,
+      supportsText: opened?['textSupported'] == true,
+    );
   });
 
   Future<T> _call<T>(Future<T> Function() body) async {
@@ -79,7 +85,12 @@ class AndroidPdfPageRenderer implements PdfPageRenderer {
 }
 
 class _AndroidPdfDrawingSession implements PdfDrawingSession {
-  _AndroidPdfDrawingSession(this._renderer, this._id, this.pageCount);
+  _AndroidPdfDrawingSession(
+    this._renderer,
+    this._id,
+    this.pageCount, {
+    required this.supportsText,
+  });
 
   final AndroidPdfPageRenderer _renderer;
   final int _id;
@@ -123,6 +134,47 @@ class _AndroidPdfDrawingSession implements PdfDrawingSession {
       });
 
   @override
+  final bool supportsText;
+
+  @override
+  Future<List<PdfPageTextRun>> pageText(int pageIndex) => _open(() async {
+    final page = await AndroidPdfPageRenderer._channel
+        .invokeMapMethod<String, Object?>('pageText', {
+          'session': _id,
+          'page': pageIndex,
+        });
+    final runs = page?['runs'];
+    if (runs is! List) {
+      throw const CoverError(CoverErrorKind.pageUnavailable, 'no text');
+    }
+    return [
+      for (final run in runs)
+        if (run case {'text': final String text, 'bounds': final Object bounds})
+          PdfPageTextRun(text: text, boxes: pdfBoxesFrom(bounds)),
+    ];
+  });
+
+  @override
+  Future<PdfTextSelection?> selectText(
+    int pageIndex,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  ) => _open(() async {
+    final selected = await AndroidPdfPageRenderer._channel
+        .invokeMapMethod<String, Object?>('selectText', {
+          'session': _id,
+          'page': pageIndex,
+          'start': [start.x, start.y],
+          'stop': [stop.x, stop.y],
+        });
+    if (selected case {'text': final String text, 'bounds': final Object bounds}
+        when text.isNotEmpty) {
+      return PdfTextSelection(text: text, boxes: pdfBoxesFrom(bounds));
+    }
+    return null;
+  });
+
+  @override
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
@@ -146,4 +198,30 @@ class _AndroidPdfDrawingSession implements PdfDrawingSession {
     }
     return _renderer._call(body);
   }
+}
+
+/// Boxes sent as four fractions each (left, top, right, bottom), clamped
+/// to the page; empty boxes (such as some spaces) are left out. Visible for
+/// testing.
+@visibleForTesting
+List<PdfPageRegion> pdfBoxesFrom(Object bounds) {
+  final values = switch (bounds) {
+    final Float64List list => list,
+    final List<Object?> list => [
+      for (final value in list) value is num ? value.toDouble() : double.nan,
+    ],
+    _ => const <double>[],
+  };
+  return [
+    for (var i = 0; i + 3 < values.length; i += 4)
+      ?_box(values[i], values[i + 1], values[i + 2], values[i + 3]),
+  ];
+}
+
+PdfPageRegion? _box(double left, double top, double right, double bottom) {
+  if ([left, top, right, bottom].any((v) => v.isNaN)) return null;
+  double clamp(double v) => v.clamp(0.0, 1.0);
+  final l = clamp(left), t = clamp(top), r = clamp(right), b = clamp(bottom);
+  if (l >= r || t >= b) return null;
+  return PdfPageRegion(l, t, r, b);
 }

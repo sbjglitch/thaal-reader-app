@@ -909,6 +909,47 @@ cannot be read, the reader opens at the saved position.
 `dictionary.lookup` logs only the number of entries and the time taken,
 and `vocabulary.change_failed` only the error.
 
+### 11.7 PDF text (Android, checked 28 Nov 2026)
+
+The reader engine offers no PDF text selection, and the app shows PDF
+pages as its own drawings (cropped and zoomed), so PDF text comes from
+Android's `PdfRenderer`, which also draws those pages. Its text calls
+exist from Android 15 (API 35); before that `PdfDrawingSession.supportsText`
+is false and they are not offered.
+
+The drawing session (`PdfPageSessions.kt`, `PdfDrawingSession`) has two
+text calls, with every position as a fraction of the page:
+
+- `pageText(page)`: the page's text (`Page.getTextContents`).
+- `selectText(page, start, stop)`: the text between two points with one
+  box per line (`Page.selectContent`); the same point twice selects the
+  word under it.
+
+`pdfBoxWithin` and `pdfPointOnPage` map boxes onto a drawn, cropped or
+zoomed part of the page and a touch back onto the page.
+
+**Findings.** Measured with `tool/pdf_text_probe.dart`, a separate entry
+point installed over the app with `adb install -r` (Flutter's on-device
+test runner uninstalls the app afterwards, which would erase the
+library). On the phone it logs only numbers: 9 PDFs, about 110 pages.
+
+- `getTextContents` returns each page's whole text as one piece **with
+  no positions**. Positions come only from selection.
+- A single point selects one whole word (never with spaces), its box under
+  the point in over 90% of hits; points between lines or in margins
+  select nothing. On the emulator's test pages the line and word boxes
+  sit exactly on the drawn text, whole, cropped and zoomed.
+- Speed: a word or a whole-page selection takes 1--20 ms on the phone;
+  the first call on a book can take 0.6--2 s (warm-up), so it should not
+  run before the reader asks for it.
+- Pages without text (image covers, one scanned PDF) give no text and no
+  selection, without errors.
+- A drag between two points that are not on text can select nothing on
+  some PDFs (one book: every sampled page), even where single words
+  select. Phase 6 should start and end a drag on words.
+- Not yet checked: right-to-left text, multi-column reading order and
+  rotated pages.
+
 ## 12. Search
 
 If enabled in the pinned plugin version: - Search within the currently

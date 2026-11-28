@@ -10,6 +10,7 @@ import 'package:thaal/domain/entities/book.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/managed_path.dart';
 import 'package:thaal/domain/entities/pdf_page_region.dart';
+import 'package:thaal/domain/entities/pdf_page_text.dart';
 import 'package:thaal/domain/repositories/book_repository.dart';
 import 'package:thaal/domain/services/cover_image_processor.dart';
 import 'package:thaal/domain/services/pdf_page_renderer.dart';
@@ -102,6 +103,20 @@ class _FakeSession implements PdfDrawingSession {
     drawn[pageIndex] = region;
     await File(outputPath).writeAsString('page $pageIndex at $width');
   }
+
+  @override
+  bool get supportsText => false;
+
+  @override
+  Future<List<PdfPageTextRun>> pageText(int pageIndex) =>
+      throw UnimplementedError();
+
+  @override
+  Future<PdfTextSelection?> selectText(
+    int pageIndex,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  ) => throw UnimplementedError();
 
   @override
   Future<GrayPdfPage> grayPage(int pageIndex, {required int width}) async {

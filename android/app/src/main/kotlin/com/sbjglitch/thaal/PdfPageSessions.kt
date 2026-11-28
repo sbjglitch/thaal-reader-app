@@ -3,8 +3,13 @@ package com.sbjglitch.thaal
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Point
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
+import android.graphics.pdf.models.selection.SelectionBoundary
+import android.os.Build
 import android.os.Handler
+import androidx.annotation.RequiresApi
 import android.os.ParcelFileDescriptor
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -48,7 +53,11 @@ class PdfPageSessions(private val mainHandler: Handler) {
                         }
                     val id = nextId++
                     sessions[id] = Session(descriptor, renderer)
-                    mapOf("session" to id, "pageCount" to renderer.pageCount)
+                    mapOf(
+                        "session" to id,
+                        "pageCount" to renderer.pageCount,
+                        "textSupported" to textSupported,
+                    )
                 }
             }
 
@@ -75,6 +84,32 @@ class PdfPageSessions(private val mainHandler: Handler) {
                 val width = call.argument<Int>("width")
                 if (id == null || page == null || width == null) return badArguments(result)
                 run(result) { grayPage(session(id), page, width) }
+            }
+
+            "pageText" -> {
+                val id = call.argument<Int>("session")
+                val page = call.argument<Int>("page")
+                if (id == null || page == null) return badArguments(result)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    return result.error("unsupported", null, null)
+                }
+                run(result) { pageText(session(id), page) }
+            }
+
+            "selectText" -> {
+                val id = call.argument<Int>("session")
+                val page = call.argument<Int>("page")
+                val start = call.argument<List<Double>>("start")
+                val stop = call.argument<List<Double>>("stop")
+                if (id == null || page == null || start == null || stop == null ||
+                    !isPoint(start) || !isPoint(stop)
+                ) {
+                    return badArguments(result)
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    return result.error("unsupported", null, null)
+                }
+                run(result) { selectText(session(id), page, start, stop) }
             }
 
             "closeSession" -> {
@@ -105,6 +140,70 @@ class PdfPageSessions(private val mainHandler: Handler) {
             region.all { it in 0.0..1.0 } &&
             region[0] < region[2] &&
             region[1] < region[3]
+
+    // [point] is x, y, as fractions of the page.
+    private fun isPoint(point: List<Double>) = point.size == 2 && point.all { it in 0.0..1.0 }
+
+    // The text of page [index] in the order the PDF gives it, each piece
+    // with the boxes it covers as fractions of the page (left, top, right,
+    // bottom, four numbers per box). The text is the reader's own content:
+    // it is returned, never logged.
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun pageText(session: Session, index: Int): Map<String, Any> {
+        val renderer = session.renderer
+        if (index !in 0 until renderer.pageCount) throw IndexOutOfBoundsException()
+        return renderer.openPage(index).use { page ->
+            val runs =
+                page.textContents.map { content ->
+                    mapOf(
+                        "text" to content.text,
+                        "bounds" to fractions(content.bounds, page),
+                    )
+                }
+            mapOf("runs" to runs)
+        }
+    }
+
+    // The text selected from [start] to [stop] (fractions of the page) on
+    // page [index], with its boxes as in [pageText]; null when nothing
+    // there is text. A single point selects the word under it.
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun selectText(
+        session: Session,
+        index: Int,
+        start: List<Double>,
+        stop: List<Double>,
+    ): Map<String, Any>? {
+        val renderer = session.renderer
+        if (index !in 0 until renderer.pageCount) throw IndexOutOfBoundsException()
+        return renderer.openPage(index).use { page ->
+            fun boundary(point: List<Double>) =
+                SelectionBoundary(
+                    Point((point[0] * page.width).toInt(), (point[1] * page.height).toInt()),
+                )
+            val selection = page.selectContent(boundary(start), boundary(stop))
+            val contents = selection?.selectedTextContents.orEmpty()
+            if (contents.isEmpty()) return@use null
+            mapOf(
+                "text" to contents.joinToString("") { it.text },
+                "bounds" to fractions(contents.flatMap { it.bounds }, page),
+            )
+        }
+    }
+
+    // [boxes] in page points as fractions of the page, four per box.
+    private fun fractions(boxes: List<RectF>, page: PdfRenderer.Page): DoubleArray {
+        val width = page.width.toDouble()
+        val height = page.height.toDouble()
+        val out = DoubleArray(boxes.size * 4)
+        boxes.forEachIndexed { i, box ->
+            out[i * 4] = box.left / width
+            out[i * 4 + 1] = box.top / height
+            out[i * 4 + 2] = box.right / width
+            out[i * 4 + 3] = box.bottom / height
+        }
+        return out
+    }
 
     // Draws [region] of page [index] on white, [width] pixels wide, as a PNG.
     private fun drawPage(session: Session, index: Int, output: File, width: Int, region: List<Double>) {
@@ -209,7 +308,11 @@ class PdfPageSessions(private val mainHandler: Handler) {
     }
 
     companion object {
-        private val METHODS = setOf("openSession", "drawPage", "grayPage", "closeSession")
+        private val METHODS =
+            setOf("openSession", "drawPage", "grayPage", "pageText", "selectText", "closeSession")
+
+        // Page text and selection came with Android 15.
+        val textSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
         // Longest side of a drawn page: bounds memory for odd page shapes.
         const val MAX_PAGE_PIXELS = 2400

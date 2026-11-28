@@ -1,4 +1,5 @@
 import '../entities/pdf_page_region.dart';
+import '../entities/pdf_page_text.dart';
 
 /// Draws single pages of a PDF to images: for choosing a page as a book's
 /// cover, and (through [openSession]) for showing pages while reading.
@@ -45,6 +46,22 @@ abstract interface class PdfDrawingSession {
   /// Page [pageIndex] (0-based) drawn [width] pixels wide in shades of
   /// grey, for finding its margins.
   Future<GrayPdfPage> grayPage(int pageIndex, {required int width});
+
+  /// Whether this platform can read the text of a page ([pageText],
+  /// [selectText]). False on Android before 15, where they throw.
+  bool get supportsText;
+
+  /// The text of page [pageIndex] in the order the PDF gives it, with its
+  /// boxes; empty for a page without text (a scanned page).
+  Future<List<PdfPageTextRun>> pageText(int pageIndex);
+
+  /// The text from [start] to [stop] on page [pageIndex], or null when
+  /// there is none; when they are the same point, the word under it.
+  Future<PdfTextSelection?> selectText(
+    int pageIndex,
+    PdfPagePoint start,
+    PdfPagePoint stop,
+  );
 
   /// Closes the PDF. Safe to call more than once.
   Future<void> close();

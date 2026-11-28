@@ -1217,12 +1217,24 @@ would need the internet permission).
     at its place and deletes with undo.
 -   [ ] Phase 4: quotes and vocabulary in backups (a documented backup
     format change; older backups still restore). Until then backups do
-    not include quotes or saved words.
--   [ ] Phase 5: PDF text check on the phone: Android's PdfRenderer
+    not include quotes or saved words. On hold at the user's request
+    (28 Nov 2026), with these decisions already made: new backups become
+    format version 2 (`data/quotes.json`, `data/vocabulary.json`; this
+    build still restores version 1, and older builds refuse version 2
+    clearly); on restore, a word already saved on the phone is kept and
+    the backup's copy is skipped and counted.
+-   [x] Phase 5: PDF text check on the phone: Android's PdfRenderer
     text and selection APIs (Android 15+) on the app's drawn, cropped
-    and zoomed pages.
+    and zoomed pages. Done 28 Nov 2026 (READER_ENGINE_SPECIFICATION.md
+    §11.7): word selection works and lines up on cropped and zoomed
+    pages, fast enough to use; page text has no positions, and drags
+    must start and end on words. Chosen over bundling a PDF engine: no
+    size or licence cost; Android 14 and older go without.
 -   [ ] Phase 6: PDF selection with the same actions; hidden where
-    unsupported.
+    unsupported (Android 14 and older, pages without text). To settle
+    first: where the vocabulary sentence comes from (the selection's
+    character position in the page text) and what a PDF quote's place
+    stores.
 
 ## 12. Milestone 8 --- iOS completion and release
 
