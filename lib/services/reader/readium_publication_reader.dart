@@ -8,6 +8,7 @@ import '../../app/theme/reading_page_colors.dart';
 import '../../domain/entities/enums.dart';
 import '../../domain/entities/locator_envelope.dart';
 import '../../domain/entities/reader_preferences.dart';
+import '../../domain/services/sentence_around.dart';
 import 'epub_progression_map.dart';
 import 'pdf_page_turns.dart';
 import 'publication_reader.dart';
@@ -209,15 +210,7 @@ class ReadiumPublicationReader implements PublicationReader {
               final action = textActionFor(event.actionId);
               if (!current() || action == null) return;
               _events.add(
-                ReaderTextActionEvent(
-                  action: action,
-                  locator: LocatorEnvelope(
-                    format: PublicationFormat.epub,
-                    locator: event.locator.toJson(),
-                  ),
-                  selectedText:
-                      event.selectedText ?? event.locator.text?.highlight,
-                ),
+                textActionEvent(action, event.locator, event.selectedText),
               );
             }
           : null,
@@ -366,14 +359,42 @@ class ReadiumPublicationReader implements PublicationReader {
 
   static const _highlightGroup = 'thaal_highlights';
   static const _textActions = [
+    SelectionAction(id: 'thaal_look_up', title: 'Look up'),
     SelectionAction(id: 'thaal_highlight', title: 'Highlight'),
     SelectionAction(id: 'thaal_note', title: 'Note'),
+    SelectionAction(id: 'thaal_quote', title: 'Save quote'),
   ];
 
   /// Visible for tests.
+  /// The app's event for [action] on a selection at [locator]: the
+  /// sentence around it is found from the text the engine gives near it.
+  /// Visible for testing.
+  static ReaderTextActionEvent textActionEvent(
+    ReaderTextAction action,
+    Locator locator,
+    String? selectedText,
+  ) {
+    final text = locator.text;
+    return ReaderTextActionEvent(
+      action: action,
+      locator: LocatorEnvelope(
+        format: PublicationFormat.epub,
+        locator: locator.toJson(),
+      ),
+      selectedText: selectedText ?? text?.highlight,
+      sentence: sentenceAround(
+        before: text?.before,
+        selected: text?.highlight ?? selectedText,
+        after: text?.after,
+      ),
+    );
+  }
+
   static ReaderTextAction? textActionFor(String actionId) => switch (actionId) {
+    'thaal_look_up' => ReaderTextAction.lookUp,
     'thaal_highlight' => ReaderTextAction.highlight,
     'thaal_note' => ReaderTextAction.note,
+    'thaal_quote' => ReaderTextAction.quote,
     _ => null,
   };
 

@@ -752,12 +752,12 @@ Known limitations:
 
 ### Quality and usability
 
--   [ ] Review all loading, empty, error, and confirmation states.
+-   [x] Review all loading, empty, error, and confirmation states.
 -   [ ] Test accessibility labels, semantics, contrast, and text
     scaling.
 -   [ ] Test narrow and large Android screens.
 -   [ ] Test system theme changes.
--   [ ] Review import and delete confirmation copy.
+-   [x] Review import and delete confirmation copy.
 -   [ ] Verify app behavior in airplane mode.
 -   [ ] Review privacy disclosures and permissions.
 
@@ -795,6 +795,19 @@ Progress (7a, 8 Nov 2026):
     in a release build.
 -   Still to do on the device: airplane mode, TalkBack, a tablet-size
     screen and system theme changes.
+
+Polish review, phase 1 (28 Nov 2026): states and wording of the screens
+added since 7a (collections and a collection's books, add to
+collection, the book picker, edit book, custom covers and the PDF page
+chooser, reader search and contents, cropped PDF pages). Each has
+loading, empty, error (with retry where it helps) and not-found states;
+every failure message says nothing was changed; processing shows
+progress and blocks repeats (import button, cover progress dialog, edit
+book while saving); leaving unsaved edits asks first. The Contents
+button appears only when a book has a table of contents. The import
+progress, duplicate, failure and remove-book wording was re-read and
+kept: it names what is deleted and that the original file is not
+touched. No changes were needed.
 
 ### Reliability
 
@@ -1173,6 +1186,43 @@ Android MVP release candidate and release package.
 -   Offline behavior is verified.
 -   Release build installs and runs successfully.
 -   User data survives app updates and database migrations.
+
+### Quotes, vocabulary and dictionary (added 28 Nov 2026)
+
+Added to the scope at the user's request, before the rest of the polish
+review. Decisions: quotes and words live in a **Saved** tab (formerly
+Bookmarks) with Bookmarks, Quotes and Vocabulary sections; a quote is
+not marked in the book's text; a vocabulary entry keeps the word, a
+copy of its meaning, the sentence it came from, and its book and place;
+meanings come from a bundled offline English dictionary if its size and
+speed are acceptable (otherwise an online lookup is reconsidered, which
+would need the internet permission).
+
+-   [x] Phase 1: Saved tab and quotes (EPUB). Schema version 3 adds
+    `quotes`; "Save quote" in the EPUB selection menu; the Quotes
+    section lists them newest first, shows one whole, opens its book at
+    its place, copies and deletes with undo.
+-   [x] Phase 2: dictionary (EPUB). Measured first (28 Nov 2026): with
+    synonyms the dictionary adds 7.4 MB to the app and takes 17.1 MB
+    once unpacked; without them 5.7 MB and 13.4 MB. The user chose
+    synonyms. A full look-up takes about 0.03 ms on a Mac. "Look up" is
+    first in the EPUB selection menu and shows meanings in a sheet
+    (READER_ENGINE_SPECIFICATION.md §11.6).
+-   [x] Phase 3: vocabulary (EPUB). Schema version 4 adds
+    `vocabulary_words`. Each word in the look-up sheet can be saved with
+    all its meanings, its sentence (found from the text the engine gives
+    around the selection) and its place; the user chose to keep words
+    when their book is removed, with its title. The Vocabulary section
+    lists them, shows one with its sentence and meanings, opens its book
+    at its place and deletes with undo.
+-   [ ] Phase 4: quotes and vocabulary in backups (a documented backup
+    format change; older backups still restore). Until then backups do
+    not include quotes or saved words.
+-   [ ] Phase 5: PDF text check on the phone: Android's PdfRenderer
+    text and selection APIs (Android 15+) on the app's drawn, cropped
+    and zoomed pages.
+-   [ ] Phase 6: PDF selection with the same actions; hidden where
+    unsupported.
 
 ## 12. Milestone 8 --- iOS completion and release
 

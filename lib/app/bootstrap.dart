@@ -22,14 +22,22 @@ import 'app.dart';
 import 'providers.dart';
 import 'theme/app_theme.dart';
 
-/// Adds the bundled fonts' licences to the app's licence page.
-void registerFontLicences() {
+/// Adds the bundled fonts' and dictionary's licences to the app's licence
+/// page.
+void registerBundledLicences() {
   LicenseRegistry.addLicense(() async* {
     for (final font in const ['Fraunces', 'Inter']) {
       yield LicenseEntryWithLineBreaks([
         font,
       ], await rootBundle.loadString('assets/fonts/$font-OFL.txt'));
     }
+    const dictionary = 'Open English WordNet';
+    yield LicenseEntryWithLineBreaks([
+      dictionary,
+    ], await rootBundle.loadString('assets/dictionary/OEWN-LICENSE.md'));
+    yield LicenseEntryWithLineBreaks([
+      dictionary,
+    ], await rootBundle.loadString('assets/dictionary/WNDB-LICENSE.txt'));
   });
 }
 
@@ -38,7 +46,7 @@ void registerFontLicences() {
 /// Nothing here touches the network.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-  registerFontLicences();
+  registerBundledLicences();
   final logger = AppLogger();
   installErrorHandlers(logger);
   logger.info('bootstrap.started');

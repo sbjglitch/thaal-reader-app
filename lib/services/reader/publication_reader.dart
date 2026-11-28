@@ -132,8 +132,9 @@ final class ReaderReachedEnd extends ReaderEvent {
 }
 
 /// Actions the reader offers on selected text where highlights are
-/// supported (EPUB only; spec §11).
-enum ReaderTextAction { highlight, note }
+/// supported (EPUB only; spec §11): look it up in the dictionary, highlight
+/// it, highlight it with a note, or save it as a quote.
+enum ReaderTextAction { lookUp, highlight, note, quote }
 
 /// The user chose a [ReaderTextAction] on selected text. [locator] anchors
 /// the selection; [selectedText] is user content and must never be logged.
@@ -142,11 +143,16 @@ final class ReaderTextActionEvent extends ReaderEvent {
     required this.action,
     required this.locator,
     this.selectedText,
+    this.sentence,
   });
 
   final ReaderTextAction action;
   final LocatorEnvelope locator;
   final String? selectedText;
+
+  /// The sentence around the selection, when the engine gives the text
+  /// near it (private reading content: never log it).
+  final String? sentence;
 }
 
 /// The user tapped a highlight shown with [PublicationReader.showHighlights].

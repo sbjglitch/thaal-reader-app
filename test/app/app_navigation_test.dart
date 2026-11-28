@@ -36,7 +36,7 @@ void main() {
 
     expect(_title('Library'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
-    for (final label in ['Library', 'Collections', 'Bookmarks', 'Settings']) {
+    for (final label in ['Library', 'Collections', 'Saved', 'Settings']) {
       expect(_tab(label), findsOneWidget);
     }
     // Each tab has its drawn icon; titles are the large serif style.
@@ -54,7 +54,7 @@ void main() {
   testWidgets('switches between tabs', (tester) async {
     await _pumpApp(tester);
 
-    for (final label in ['Collections', 'Bookmarks', 'Settings', 'Library']) {
+    for (final label in ['Collections', 'Saved', 'Settings', 'Library']) {
       await tester.tap(_tab(label));
       await tester.pumpAndSettle();
       expect(_title(label), findsOneWidget, reason: label);
@@ -64,7 +64,7 @@ void main() {
   testWidgets('placeholder tabs offer no actions', (tester) async {
     await _pumpApp(tester);
 
-    for (final label in ['Collections', 'Bookmarks', 'Settings']) {
+    for (final label in ['Collections', 'Saved', 'Settings']) {
       await tester.tap(_tab(label));
       await tester.pumpAndSettle();
       expect(find.byType(ButtonStyleButton), findsNothing, reason: label);

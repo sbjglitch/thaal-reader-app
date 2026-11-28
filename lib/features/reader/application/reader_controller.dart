@@ -13,26 +13,37 @@ import '../../../domain/entities/reader_preferences.dart';
 import '../../../domain/entities/reading_data.dart';
 import '../../../services/reader/publication_reader.dart';
 import '../../highlights/application/highlights.dart';
+import '../../quotes/application/quotes.dart';
 import '../../settings/application/app_theme_controller.dart';
+import '../../vocabulary/application/vocabulary.dart';
 import 'progress_saver.dart';
 import 'reader_preferences_controller.dart';
 
-/// What to open: a book, optionally at a bookmark instead of the saved
-/// reading position.
+/// What to open: a book, optionally at a bookmark, a saved quote or a saved
+/// word instead of the saved reading position.
 final class ReaderRequest {
-  const ReaderRequest(this.bookId, {this.bookmarkId});
+  const ReaderRequest(
+    this.bookId, {
+    this.bookmarkId,
+    this.quoteId,
+    this.wordId,
+  });
 
   final String bookId;
   final String? bookmarkId;
+  final String? quoteId;
+  final String? wordId;
 
   @override
   bool operator ==(Object other) =>
       other is ReaderRequest &&
       other.bookId == bookId &&
-      other.bookmarkId == bookmarkId;
+      other.bookmarkId == bookmarkId &&
+      other.quoteId == quoteId &&
+      other.wordId == wordId;
 
   @override
-  int get hashCode => Object.hash(bookId, bookmarkId);
+  int get hashCode => Object.hash(bookId, bookmarkId, quoteId, wordId);
 }
 
 /// Why the reader cannot show a book.
@@ -172,6 +183,27 @@ final class HighlightSaveFailedNotice extends ReaderNotice {
   const HighlightSaveFailedNotice();
 }
 
+/// Show the dictionary's meaning of the selected [text] (private reading
+/// content: never log it).
+final class LookUpNotice extends ReaderNotice {
+  const LookUpNotice(this.text, {this.source});
+
+  final String text;
+
+  /// Where the text was selected, for saving a word to the vocabulary.
+  final VocabularySource? source;
+}
+
+/// The selected text was saved as a quote.
+final class QuoteSavedNotice extends ReaderNotice {
+  const QuoteSavedNotice();
+}
+
+/// A quote could not be saved; nothing was added.
+final class QuoteSaveFailedNotice extends ReaderNotice {
+  const QuoteSaveFailedNotice();
+}
+
 /// Owns one reader session: opens the book, restores and saves the
 /// position, records the open, and releases the engine when the screen goes
 /// away (spec §5.1–5.2, §14).
@@ -243,7 +275,10 @@ class ReaderController extends Notifier<ReaderState> {
     final size = await storage.fileSize(book.filePath);
     if (size == null || size == 0) return _fail(ReaderProblem.missingFile);
 
-    LocatorEnvelope? initial = await _bookmarkLocator(book.format);
+    LocatorEnvelope? initial =
+        await _bookmarkLocator(book.format) ??
+        await _quoteLocator(book.format) ??
+        await _wordLocator(book.format);
     var restoreFailed = false;
     if (initial == null) {
       try {
@@ -386,6 +421,52 @@ class ReaderController extends Notifier<ReaderState> {
     return null;
   }
 
+  /// The requested quote's location, or null as for [_bookmarkLocator].
+  Future<LocatorEnvelope?> _quoteLocator(PublicationFormat format) async {
+    final quoteId = request.quoteId;
+    if (quoteId == null) return null;
+    try {
+      final quote = await ref.read(quoteRepositoryProvider).getQuote(quoteId);
+      if (quote != null && quote.bookId == bookId) {
+        return quote.locator.decode(format);
+      }
+    } on AppError catch (error) {
+      _logger.warning('reader.quote_load_failed', error: error);
+    }
+    return null;
+  }
+
+  /// The requested saved word's location, or null as for
+  /// [_bookmarkLocator].
+  Future<LocatorEnvelope?> _wordLocator(PublicationFormat format) async {
+    final wordId = request.wordId;
+    if (wordId == null) return null;
+    try {
+      final word = await ref.read(vocabularyRepositoryProvider).getWord(wordId);
+      if (word != null && word.bookId == bookId) {
+        return word.locator?.decode(format);
+      }
+    } on AppError catch (error) {
+      _logger.warning('reader.word_load_failed', error: error);
+    }
+    return null;
+  }
+
+  Future<void> _saveQuote(ReaderTextActionEvent event) async {
+    final text = event.selectedText?.trim() ?? '';
+    if (text.isEmpty) {
+      if (!_disposed) _notices.add(const QuoteSaveFailedNotice());
+      return;
+    }
+    try {
+      await ref.read(quoteActionsProvider).add(bookId, event.locator, text);
+      if (!_disposed) _notices.add(const QuoteSavedNotice());
+    } on AppError catch (error) {
+      _logger.warning('reader.quote_save_failed', error: error);
+      if (!_disposed) _notices.add(const QuoteSaveFailedNotice());
+    }
+  }
+
   void _onEvent(ReaderEvent event) {
     final current = state;
     if (current is! ReaderOpen) return;
@@ -406,6 +487,19 @@ class ReaderController extends Notifier<ReaderState> {
         _saver?.update(position);
       case ReaderReachedEnd():
         unawaited(_markFinished());
+      case ReaderTextActionEvent(action: ReaderTextAction.lookUp):
+        _notices.add(
+          LookUpNotice(
+            event.selectedText ?? '',
+            source: VocabularySource(
+              bookId: bookId,
+              locator: event.locator,
+              sentence: event.sentence,
+            ),
+          ),
+        );
+      case ReaderTextActionEvent(action: ReaderTextAction.quote):
+        unawaited(_saveQuote(event));
       case ReaderTextActionEvent():
         if (current.supportsHighlights) unawaited(_createHighlight(event));
       case ReaderHighlightTapped(:final highlightId):

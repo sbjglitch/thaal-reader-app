@@ -20,6 +20,8 @@ part 'app_database.g.dart';
     Highlights,
     Collections,
     CollectionBooks,
+    Quotes,
+    VocabularyWords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -33,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   /// Increase for every schema change and add an explicit, tested step to
   /// [migration]. Never use a destructive migration (DATABASE_SCHEMA.md §10).
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -43,6 +45,15 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         // Every existing book gets the column default, 'invert'.
         await m.addColumn(books, books.pdfDarkStyle);
+      }
+      if (from < 3) {
+        await m.createTable(quotes);
+        await m.createIndex(idxQuotesBookCreated);
+        await m.createIndex(idxQuotesCreated);
+      }
+      if (from < 4) {
+        await m.createTable(vocabularyWords);
+        await m.createIndex(idxVocabularyCreated);
       }
     },
     beforeOpen: (details) async {

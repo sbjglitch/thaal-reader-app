@@ -21,7 +21,7 @@ class AppShell extends StatelessWidget {
     ),
     NavigationDestination(
       icon: AppIcon(AppIconGlyph.bookmarks),
-      label: 'Bookmarks',
+      label: 'Saved',
     ),
     NavigationDestination(
       icon: AppIcon(AppIconGlyph.settings),

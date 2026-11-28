@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_readium/flutter_readium.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/logging/app_logger.dart';
@@ -13,19 +15,25 @@ import '../data/repositories/drift_bookmark_repository.dart';
 import '../data/repositories/drift_collection_repository.dart';
 import '../data/repositories/drift_highlight_repository.dart';
 import '../data/repositories/drift_library_snapshot_repository.dart';
+import '../data/repositories/drift_quote_repository.dart';
 import '../data/repositories/drift_reading_progress_repository.dart';
+import '../data/repositories/drift_vocabulary_repository.dart';
 import '../domain/repositories/book_repository.dart';
 import '../domain/repositories/bookmark_repository.dart';
 import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/highlight_repository.dart';
 import '../domain/repositories/library_snapshot_repository.dart';
+import '../domain/repositories/quote_repository.dart';
 import '../domain/repositories/reading_progress_repository.dart';
+import '../domain/repositories/vocabulary_repository.dart';
+import '../domain/services/dictionary.dart';
 import '../domain/services/pdf_page_renderer.dart';
 import '../domain/services/publication_inspector.dart';
 import '../services/backup/backup_export_service.dart';
 import '../services/backup/backup_format.dart';
 import '../services/backup/backup_restore_service.dart';
 import '../services/backup/backup_saver.dart';
+import '../services/dictionary/sqlite_dictionary.dart';
 import '../services/import/document_picker.dart';
 import '../services/import/import_service.dart';
 import '../services/library/book_cover_service.dart';
@@ -92,6 +100,26 @@ final bookmarkRepositoryProvider = Provider<BookmarkRepository>(
 final highlightRepositoryProvider = Provider<HighlightRepository>(
   (ref) => DriftHighlightRepository(ref.watch(appDatabaseProvider)),
 );
+
+final quoteRepositoryProvider = Provider<QuoteRepository>(
+  (ref) => DriftQuoteRepository(ref.watch(appDatabaseProvider)),
+);
+
+final vocabularyRepositoryProvider = Provider<VocabularyRepository>(
+  (ref) => DriftVocabularyRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// The bundled offline dictionary, unpacked into app-private storage on its
+/// first look-up.
+final dictionaryProvider = Provider<Dictionary>((ref) {
+  final dictionary = SqliteDictionary(
+    directory: getApplicationSupportDirectory,
+    loadAsset: () => rootBundle.load(SqliteDictionary.assetPath),
+    logger: ref.watch(appLoggerProvider),
+  );
+  ref.onDispose(dictionary.close);
+  return dictionary;
+});
 
 final collectionRepositoryProvider = Provider<CollectionRepository>(
   (ref) => DriftCollectionRepository(ref.watch(appDatabaseProvider)),

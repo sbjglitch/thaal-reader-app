@@ -2,8 +2,9 @@ import 'package:drift/drift.dart';
 
 import 'converters.dart';
 
-// Table definitions for schema version 2 (DATABASE_SCHEMA.md §5–6).
-// Version 2 added `books.pdf_dark_style`.
+// Table definitions for schema version 4 (DATABASE_SCHEMA.md §5–6).
+// Version 2 added `books.pdf_dark_style`; version 3 added `quotes`;
+// version 4 added `vocabulary_words`.
 //
 // Timestamps are UTC epoch milliseconds stored as INTEGER. Enum and JSON
 // columns use converters from converters.dart. CHECK constraints mirror the
@@ -164,4 +165,62 @@ class CollectionBooks extends Table {
 
   @override
   Set<Column> get primaryKey => {collectionId, bookId};
+}
+
+@TableIndex(name: 'idx_quotes_book_created', columns: {#bookId, #createdAt})
+@TableIndex(name: 'idx_quotes_created', columns: {#createdAt})
+@DataClassName('QuoteRow')
+class Quotes extends Table {
+  TextColumn get id => text()();
+  TextColumn get bookId =>
+      text().references(Books, #id, onDelete: KeyAction.cascade)();
+  TextColumn get locatorJson => text()();
+  TextColumn get quoteText => text().named('text')();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (json_valid(locator_json))',
+    'CHECK (length(trim(text)) > 0)',
+  ];
+}
+
+@TableIndex(name: 'idx_vocabulary_created', columns: {#createdAt})
+@DataClassName('VocabularyWordRow')
+class VocabularyWords extends Table {
+  TextColumn get id => text()();
+
+  /// As printed in the dictionary.
+  TextColumn get word => text()();
+
+  /// Lower-case [word]: one entry per word.
+  TextColumn get wordKey => text().unique()();
+
+  /// JSON array of meanings (DATABASE_SCHEMA.md §5.8).
+  TextColumn get meaningsJson => text()();
+  TextColumn get sentence => text().nullable()();
+
+  /// Null once the book is removed; the word stays.
+  TextColumn get bookId =>
+      text().nullable().references(Books, #id, onDelete: KeyAction.setNull)();
+  TextColumn get bookTitle => text().nullable()();
+  TextColumn get locatorJson => text().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (length(trim(word)) > 0)',
+    'CHECK (word_key = lower(trim(word)))',
+    'CHECK (json_valid(meanings_json) '
+        "AND json_type(meanings_json) = 'array')",
+    'CHECK (locator_json IS NULL OR json_valid(locator_json))',
+  ];
 }

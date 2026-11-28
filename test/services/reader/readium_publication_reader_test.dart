@@ -334,7 +334,46 @@ void main() {
         ReadiumPublicationReader.textActionFor('thaal_note'),
         ReaderTextAction.note,
       );
+      expect(
+        ReadiumPublicationReader.textActionFor('thaal_quote'),
+        ReaderTextAction.quote,
+      );
+      expect(
+        ReadiumPublicationReader.textActionFor('thaal_look_up'),
+        ReaderTextAction.lookUp,
+      );
       expect(ReadiumPublicationReader.textActionFor('copy'), isNull);
+    });
+
+    test('a selection action carries its place and sentence', () {
+      const locator = Locator(
+        href: 'c1.xhtml',
+        type: 'application/xhtml+xml',
+        locations: Locations(progression: 0.2),
+        text: LocatorText(
+          before: 'It rained. Joys are ',
+          highlight: 'ephemeral',
+          after: ', she said. Then',
+        ),
+      );
+      final event = ReadiumPublicationReader.textActionEvent(
+        ReaderTextAction.lookUp,
+        locator,
+        null,
+      );
+      expect(event.action, ReaderTextAction.lookUp);
+      expect(event.selectedText, 'ephemeral');
+      expect(event.sentence, 'Joys are ephemeral, she said.');
+      expect(event.locator.format, PublicationFormat.epub);
+      expect(event.locator.locator['href'], 'c1.xhtml');
+
+      final bare = ReadiumPublicationReader.textActionEvent(
+        ReaderTextAction.quote,
+        const Locator(href: 'c1.xhtml', type: 'application/xhtml+xml'),
+        'picked',
+      );
+      expect(bare.selectedText, 'picked');
+      expect(bare.sentence, 'picked');
     });
 
     test('builds decorations from app records and skips unreadable ones', () {

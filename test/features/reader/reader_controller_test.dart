@@ -11,7 +11,9 @@ import 'package:thaal/data/database/app_database.dart';
 import 'package:thaal/data/repositories/drift_book_repository.dart';
 import 'package:thaal/data/repositories/drift_bookmark_repository.dart';
 import 'package:thaal/data/repositories/drift_highlight_repository.dart';
+import 'package:thaal/data/repositories/drift_quote_repository.dart';
 import 'package:thaal/data/repositories/drift_reading_progress_repository.dart';
+import 'package:thaal/data/repositories/drift_vocabulary_repository.dart';
 import 'package:thaal/domain/entities/app_preferences.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
@@ -73,9 +75,20 @@ void main() {
     }
   }
 
-  Future<ReaderState> start({String? bookmarkId}) async {
+  Future<ReaderState> start({
+    String? bookmarkId,
+    String? quoteId,
+    String? wordId,
+  }) async {
     subscription = container.listen(
-      readerControllerProvider(ReaderRequest('book-1', bookmarkId: bookmarkId)),
+      readerControllerProvider(
+        ReaderRequest(
+          'book-1',
+          bookmarkId: bookmarkId,
+          quoteId: quoteId,
+          wordId: wordId,
+        ),
+      ),
       (_, _) {},
     );
     // Let the microtask-started open run to completion.
@@ -173,6 +186,65 @@ void main() {
       ),
     );
     final state = await start(bookmarkId: 'gone') as ReaderOpen;
+    expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
+  });
+
+  test(
+    'opens at a requested quote; an unknown one uses the saved place',
+    () async {
+      await addBook();
+      await DriftReadingProgressRepository(db).saveProgress(
+        ReadingProgress(
+          bookId: 'book-1',
+          locator: sampleLocator(href: 'chapter9.xhtml'),
+          updatedAt: fixedTime,
+        ),
+      );
+      await DriftQuoteRepository(db).addQuote(
+        Quote(
+          id: 'q-1',
+          bookId: 'book-1',
+          locator: sampleLocator(href: 'chapter4.xhtml'),
+          text: 'A line.',
+          createdAt: fixedTime,
+          updatedAt: fixedTime,
+        ),
+      );
+      var state = await start(quoteId: 'q-1') as ReaderOpen;
+      expect(state.initialLocator?.locator['href'], 'chapter4.xhtml');
+      subscription.close();
+
+      state = await start(quoteId: 'gone') as ReaderOpen;
+      expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
+    },
+  );
+
+  test('a requested saved word opens at its place', () async {
+    await addBook();
+    await DriftReadingProgressRepository(db).saveProgress(
+      ReadingProgress(
+        bookId: 'book-1',
+        locator: sampleLocator(href: 'chapter9.xhtml'),
+        updatedAt: fixedTime,
+      ),
+    );
+    await DriftVocabularyRepository(db).addWord(
+      VocabularyWord(
+        id: 'w-1',
+        word: 'ephemeral',
+        meanings: const [],
+        bookId: 'book-1',
+        bookTitle: 'Sample Book',
+        locator: sampleLocator(href: 'chapter5.xhtml'),
+        createdAt: fixedTime,
+        updatedAt: fixedTime,
+      ),
+    );
+    var state = await start(wordId: 'w-1') as ReaderOpen;
+    expect(state.initialLocator?.locator['href'], 'chapter5.xhtml');
+    subscription.close();
+
+    state = await start(wordId: 'gone') as ReaderOpen;
     expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
   });
 
@@ -371,6 +443,7 @@ void main() {
           action: action,
           locator: position('c2', progression: 0.4).locator,
           selectedText: 'chosen words',
+          sentence: 'These are the chosen words.',
         );
 
     Future<List<Highlight>> stored() =>
@@ -450,6 +523,66 @@ void main() {
       reader.emit(selection(ReaderTextAction.highlight));
       await eventually(() => notices.isNotEmpty);
       expect(notices.single, isA<HighlightSaveFailedNotice>());
+    });
+
+    test('a look up action asks to show the selected text', () async {
+      await addBook();
+      await start();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      reader.emit(selection(ReaderTextAction.lookUp));
+      await eventually(() => notices.isNotEmpty);
+      final notice = notices.single as LookUpNotice;
+      expect(notice.text, 'chosen words');
+      expect(notice.source?.bookId, 'book-1');
+      expect(notice.source?.sentence, 'These are the chosen words.');
+      expect(notice.source?.locator.locator['href'], 'c2');
+      expect(await stored(), isEmpty);
+    });
+
+    test('a quote action saves the selection without a highlight', () async {
+      await addBook();
+      await start();
+      reader.emit(const ReaderReady());
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+
+      reader.emit(selection(ReaderTextAction.quote));
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSavedNotice>());
+      final quote = (await DriftQuoteRepository(
+        db,
+      ).watchAllQuotes().first).single;
+      expect(quote.text, 'chosen words');
+      expect(quote.bookId, 'book-1');
+      expect(
+        quote.locator.decode(PublicationFormat.epub)?.locator['href'],
+        'c2',
+      );
+      expect(await stored(), isEmpty);
+    });
+
+    test('a quote without text, or that fails to save, is reported', () async {
+      await addBook();
+      await start();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+
+      reader.emit(
+        ReaderTextActionEvent(
+          action: ReaderTextAction.quote,
+          locator: position('c2').locator,
+          selectedText: '  ',
+        ),
+      );
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSaveFailedNotice>());
+
+      await DriftBookRepository(db).removeBook('book-1');
+      reader.emit(selection(ReaderTextAction.quote));
+      await eventually(() => notices.length == 2);
+      expect(notices.last, isA<QuoteSaveFailedNotice>());
+      expect(await DriftQuoteRepository(db).watchAllQuotes().first, isEmpty);
     });
 
     test('PDF offers no highlights and ignores text actions', () async {

@@ -7,8 +7,11 @@ import 'package:thaal/data/repositories/drift_book_repository.dart';
 import 'package:thaal/data/repositories/drift_bookmark_repository.dart';
 import 'package:thaal/data/repositories/drift_collection_repository.dart';
 import 'package:thaal/data/repositories/drift_highlight_repository.dart';
+import 'package:thaal/data/repositories/drift_quote_repository.dart';
 import 'package:thaal/data/repositories/drift_reading_progress_repository.dart';
+import 'package:thaal/data/repositories/drift_vocabulary_repository.dart';
 import 'package:thaal/domain/entities/book.dart';
+import 'package:thaal/domain/entities/dictionary_entry.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
 import 'package:thaal/domain/entities/managed_path.dart';
@@ -26,6 +29,8 @@ void main() {
   late DriftBookmarkRepository bookmarks;
   late DriftHighlightRepository highlights;
   late DriftCollectionRepository collections;
+  late DriftQuoteRepository quotes;
+  late DriftVocabularyRepository vocabulary;
   final later = fixedTime.add(const Duration(hours: 1));
 
   setUp(() {
@@ -35,6 +40,8 @@ void main() {
     bookmarks = DriftBookmarkRepository(db);
     highlights = DriftHighlightRepository(db);
     collections = DriftCollectionRepository(db, clock: () => later);
+    quotes = DriftQuoteRepository(db);
+    vocabulary = DriftVocabularyRepository(db);
   });
   tearDown(() => db.close());
 
@@ -445,6 +452,153 @@ void main() {
 
       await highlights.deleteHighlight('h1');
       expect(await highlights.watchHighlights('book-1').first, isEmpty);
+    });
+  });
+
+  group('QuoteRepository', () {
+    setUp(() => books.addBook(sampleBook()));
+
+    Quote quote(String id, {String bookId = 'book-1', int minute = 0}) => Quote(
+      id: id,
+      bookId: bookId,
+      locator: sampleLocator(),
+      text: 'Quoted $id.',
+      createdAt: fixedTime.add(Duration(minutes: minute)),
+      updatedAt: fixedTime,
+    );
+
+    test('adds, lists newest first, finds and deletes quotes', () async {
+      await books.addBook(sampleBook(id: 'book-2'));
+      await quotes.addQuote(quote('old', minute: 1));
+      await quotes.addQuote(quote('new', bookId: 'book-2', minute: 9));
+      await quotes.addQuote(quote('mid', minute: 5));
+      final all = await quotes.watchAllQuotes().first;
+      expect(all.map((q) => q.id), ['new', 'mid', 'old']);
+
+      final found = await quotes.getQuote('mid');
+      expect(found?.text, 'Quoted mid.');
+      expect(found?.locator, sampleLocator());
+      expect(found?.createdAt, fixedTime.add(const Duration(minutes: 5)));
+
+      await quotes.deleteQuote('mid');
+      expect(await quotes.getQuote('mid'), isNull);
+      expect((await quotes.watchAllQuotes().first).map((q) => q.id), [
+        'new',
+        'old',
+      ]);
+    });
+
+    test('a quote must reference an existing book and have text', () async {
+      await expectLater(
+        quotes.addQuote(quote('x', bookId: 'missing')),
+        throwsDatabaseError(DatabaseErrorKind.constraintViolation),
+      );
+      await expectLater(
+        quotes.addQuote(
+          Quote(
+            id: 'blank',
+            bookId: 'book-1',
+            locator: sampleLocator(),
+            text: '   ',
+            createdAt: fixedTime,
+            updatedAt: fixedTime,
+          ),
+        ),
+        throwsDatabaseError(DatabaseErrorKind.constraintViolation),
+      );
+    });
+  });
+
+  group('VocabularyRepository', () {
+    setUp(() => books.addBook(sampleBook()));
+
+    const meanings = [
+      WordMeaning(
+        wordClass: WordClass.adjective,
+        definition: 'lasting a very short time',
+        example: 'ephemeral pleasures',
+        synonyms: ['short-lived', 'transient'],
+      ),
+      WordMeaning(wordClass: WordClass.noun, definition: 'a short-lived thing'),
+    ];
+
+    VocabularyWord word(
+      String id,
+      String text, {
+      String? bookId = 'book-1',
+      int minute = 0,
+    }) => VocabularyWord(
+      id: id,
+      word: text,
+      meanings: meanings,
+      sentence: 'Joys are $text.',
+      bookId: bookId,
+      bookTitle: bookId == null ? null : 'Title',
+      locator: bookId == null ? null : sampleLocator(),
+      createdAt: fixedTime.add(Duration(minutes: minute)),
+      updatedAt: fixedTime,
+    );
+
+    test('adds, lists newest first, finds by key and deletes', () async {
+      await vocabulary.addWord(word('a', 'ephemeral', minute: 1));
+      await vocabulary.addWord(word('b', 'London', bookId: null, minute: 5));
+      expect((await vocabulary.watchAllWords().first).map((w) => w.id), [
+        'b',
+        'a',
+      ]);
+
+      final found = await vocabulary.getWord('a');
+      expect(found?.word, 'ephemeral');
+      expect(found?.sentence, 'Joys are ephemeral.');
+      expect(found?.bookTitle, 'Title');
+      expect(found?.locator, sampleLocator());
+      final first = found!.meanings.first;
+      expect(first.wordClass, WordClass.adjective);
+      expect(first.example, 'ephemeral pleasures');
+      expect(first.synonyms, ['short-lived', 'transient']);
+      expect(found.meanings.last.example, isNull);
+      expect(found.meanings.last.synonyms, isEmpty);
+
+      final london = await vocabulary.getWord('b');
+      expect(london?.bookId, isNull);
+      expect(london?.locator, isNull);
+      expect((await vocabulary.watchWordByKey('london').first)?.id, 'b');
+
+      await vocabulary.deleteWord('b');
+      expect(await vocabulary.watchWordByKey('london').first, isNull);
+      expect(await vocabulary.getWord('b'), isNull);
+    });
+
+    test('a word is saved once, whatever its case', () async {
+      await vocabulary.addWord(word('a', 'Ephemeral'));
+      await expectLater(
+        vocabulary.addWord(word('b', 'ephemeral ')),
+        throwsDatabaseError(DatabaseErrorKind.constraintViolation),
+      );
+    });
+
+    test('removing the book keeps the word and its title', () async {
+      await vocabulary.addWord(word('a', 'ephemeral'));
+      await (db.delete(db.books)..where((t) => t.id.equals('book-1'))).go();
+      final kept = await vocabulary.getWord('a');
+      expect(kept?.bookId, isNull);
+      expect(kept?.bookTitle, 'Title');
+    });
+
+    test('meanings that cannot be read are left out', () {
+      expect(decodeWordMeanings('not json'), isEmpty);
+      expect(decodeWordMeanings('{}'), isEmpty);
+      final read = decodeWordMeanings(
+        '[{"class":"verb","definition":"run","synonyms":["go",3]},'
+        '{"class":"pronoun","definition":"x"},{"class":"noun"}]',
+      );
+      expect(read.single.wordClass, WordClass.verb);
+      expect(read.single.definition, 'run');
+      expect(read.single.synonyms, ['go']);
+      expect(
+        decodeWordMeanings(encodeWordMeanings(meanings)).length,
+        meanings.length,
+      );
     });
   });
 

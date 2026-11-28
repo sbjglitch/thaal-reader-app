@@ -261,7 +261,9 @@ Use a simple bottom navigation structure for the MVP:
 
 1. **Library** — all imported publications and reading activity.
 2. **Collections** — user-created groups of books.
-3. **Bookmarks** — saved reading locations.
+3. **Saved** — what the user kept while reading, in sections:
+   Bookmarks (saved reading locations), Quotes (saved passages) and
+   Vocabulary (words saved with their meanings).
 4. **Settings** — theme, reader defaults, backup, and app information.
 
 The reader is opened from a book and is not a permanent bottom-navigation destination.
@@ -649,6 +651,78 @@ Interactions:
 - Group by book or sort by recently added.
 
 Empty state should explain how to create a bookmark while reading.
+
+Bookmarks are the first section of the **Saved** tab (§6.1), beside
+Quotes and Vocabulary.
+
+#### Look up
+
+Selecting text in an EPUB offers **Look up** first in the selection
+menu. A sheet opens over the page (about half height, draggable) with
+the word as printed in the dictionary in the reading serif, then its
+meanings grouped by word class (*noun*, *verb*, *adjective*, *adverb*)
+in the order they first appear, most common first. Each meaning is
+numbered and shows its definition, an example in quotes and italics
+when there is one, and "Also: …" with words of the same meaning. A word
+that is a form of others shows each ("better": better, good, well). The
+sheet ends with "From Open English WordNet".
+
+Beside each word shown is a save button ("Save to vocabulary"). It
+saves that word with all its meanings, the sentence it was selected in
+and its place in the book; it then shows as saved ("Remove from
+vocabulary", accent colour), and tapping it again removes the word. A
+word already saved shows as saved when it is looked up again. If the
+change fails, the button turns into an error icon ("The vocabulary
+could not be changed. Try again") that retries; a snackbar would be
+hidden behind the sheet.
+
+States: loading ("Looking up" for screen readers); "No definition found"
+with "It covers English words only."; "Select a word" when the
+selection is longer than a short phrase; "The dictionary could not be
+opened" with Try again. Settings → About credits the dictionary.
+
+#### Quotes
+
+**Purpose:** Re-read passages saved while reading. In an EPUB, select
+text and choose **Save quote** in the selection menu; the reader
+confirms with "Quote saved." The passage is not marked in the text.
+
+Each quote row shows the passage in the reading serif (up to six lines)
+and, below it, the book title, chapter or page, and the date saved.
+Rows are newest first.
+
+Tapping a quote opens a sheet with the whole passage (selectable) and
+three actions:
+
+- **Open in book** opens the reader at the quote's place. When the
+  book's file is missing it reads **Book details** instead and opens
+  the book's details.
+- **Copy** copies the passage and confirms "Quote copied."
+- **Delete** deletes it with an Undo snackbar.
+
+The empty state explains how to save a quote while reading.
+
+#### Vocabulary
+
+**Purpose:** Learn words saved from the look-up sheet.
+
+Each row shows the word in the reading serif, its first meaning (up to
+two lines) and, below it, the book title, chapter or page, and the date
+saved. A word whose book was removed keeps the title, shown as
+"Title (removed)". Rows are newest first.
+
+Tapping a word opens a sheet with the word, the sentence it was found
+in (selectable, in quotes and italics), its source line, and all its
+meanings laid out as in the look-up sheet. Actions:
+
+- **Open in book** opens the reader at the word's place (or at the
+  saved reading position when that place cannot be read). When the
+  book's file is missing it reads **Book details** instead. When the
+  book was removed there is no book action.
+- **Delete** deletes the word with an Undo snackbar.
+
+The empty state explains how to save a word: select it while reading,
+choose Look up, then save it.
 
 ### 7.8 Collections screen
 

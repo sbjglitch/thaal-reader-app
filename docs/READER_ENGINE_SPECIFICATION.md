@@ -815,6 +815,15 @@ Saved highlight
 Readium decoration API on next open
 ```
 
+The same selection menu also offers **Save quote** (action ID
+`thaal_quote`, `ReaderTextAction.quote`). It stores the selected text and
+its locator in `quotes` (DATABASE_SCHEMA.md §5.7) through
+`QuoteActions`; it draws nothing in the text. A selection without text
+is reported as not saved. Opening the reader with a quote ID
+(`/reader/:bookId?quote=<id>`) starts at the quote's locator, falling back
+to the saved reading position when the quote is gone or unreadable, as
+for bookmarks.
+
 ### 11.3 Persistence
 
 Store: - Stable highlight ID. - Book ID. - Serialized
@@ -845,6 +854,60 @@ this mapping entirely inside the adapter.
     publication file itself is replaced with a different edition.
 -   If a book's checksum changes, treat it as a different publication or
     explicitly warn that its locators may no longer match.
+
+### 11.6 Dictionary look-up
+
+The selection menu's first action is **Look up** (`thaal_look_up`,
+`ReaderTextAction.lookUp`). The controller passes the selected text to
+the screen (`LookUpNotice`), which shows the look-up sheet (UI/UX §7.3).
+Nothing is drawn in the text; a word is saved only when the user saves
+it to the vocabulary from the sheet.
+
+**Dictionary.** Open English WordNet 2025 (English only; CC BY 4.0, based
+on Princeton WordNet), built by `tool/build_dictionary.py` from the
+release's `english-wordnet-2025.xml.gz` into a read-only SQLite file,
+shipped gzipped as `assets/dictionary/oewn-2025.sqlite.gz` (7.4 MB; 17.1
+MB unpacked). Tables: `synsets` (meaning: part of speech, definition,
+one example), `senses` (lower-case word → meanings in frequency order,
+with the printed form when it differs, e.g. "London") and `forms`
+(irregular forms, e.g. ate → eat). Measured on a Mac, a full look-up with
+synonyms takes about 0.03 ms.
+
+**Opening.** `SqliteDictionary` unpacks the asset on the first look-up
+into `dictionary/oewn-2025.sqlite` under the app support directory
+(written to a `.part` file in a background isolate, then renamed),
+deleting other files in that folder (older versions, unfinished
+unpacking). It opens with drift's `NativeDatabase.createInBackground`,
+migrations off and `PRAGMA query_only`, so the file is never written.
+App start never touches it. A failed open is retried on the next
+look-up.
+
+**Finding a word.** The selection becomes a key (`dictionaryKey`):
+curly apostrophes straightened, spaces collapsed, surrounding
+punctuation and a trailing "'s" removed, lower case; at most 60
+characters and 4 words. Entries are looked up for the key, its irregular
+base forms (`forms`) and its regular ones (`regularBaseForms`, WordNet's
+detachment rules: books → book, walked → walk, stopped → stop, happiest →
+happy), the key itself first. Each meaning lists the other words of its
+meaning as synonyms.
+
+**Saving to the vocabulary.** With each selection action the engine
+gives the text around the selection (`Locator.text.before`, `highlight`
+and `after`, about 200 characters each). The adapter
+(`ReadiumPublicationReader.textActionEvent`) finds the sentence around
+the selection from them (`sentenceAround`: cut at the nearest `.` `!`
+`?` `…` or line break on each side, closing quotes kept, spaces
+collapsed; "…" marks a sentence cut where the context ends) and passes
+it with the selection's locator in `ReaderTextActionEvent.sentence`. The
+look-up notice carries the book, locator and sentence
+(`VocabularySource`), which are saved with the word
+(DATABASE_SCHEMA.md §5.8). A saved word opens the reader at its place
+(`/reader/:bookId?word=<id>`, `ReaderRequest.wordId`); when its place
+cannot be read, the reader opens at the saved position.
+
+**Privacy.** Looked-up words and their sentences are never logged;
+`dictionary.lookup` logs only the number of entries and the time taken,
+and `vocabulary.change_failed` only the error.
 
 ## 12. Search
 

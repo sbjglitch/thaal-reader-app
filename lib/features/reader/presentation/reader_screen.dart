@@ -26,6 +26,7 @@ import '../../../services/platform/system_bars.dart';
 import '../../../services/reader/publication_reader.dart';
 import '../../bookmarks/application/bookmarks.dart';
 import '../../bookmarks/presentation/bookmark_widgets.dart';
+import '../../dictionary/presentation/look_up_sheet.dart';
 import '../../highlights/application/highlights.dart';
 import '../../highlights/presentation/highlight_widgets.dart';
 import '../application/reader_controller.dart';
@@ -182,6 +183,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       case HighlightSaveFailedNotice():
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('The highlight could not be saved.')),
+        );
+      case LookUpNotice(:final text, :final source):
+        unawaited(showLookUp(context, text, source: source));
+      case QuoteSavedNotice():
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Quote saved.')));
+      case QuoteSaveFailedNotice():
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('The quote could not be saved.')),
         );
     }
   }

@@ -53,7 +53,10 @@ void main() {
     final router = GoRouter(
       initialLocation: '/bookmarks',
       routes: [
-        GoRoute(path: '/bookmarks', builder: (_, _) => const BookmarksScreen()),
+        GoRoute(
+          path: '/bookmarks',
+          builder: (_, _) => const Scaffold(body: BookmarksList()),
+        ),
         GoRoute(
           path: '/reader/:bookId',
           builder: (_, state) => Text('reader ${state.uri}'),

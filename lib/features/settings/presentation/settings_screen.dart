@@ -116,6 +116,14 @@ class _AboutSection extends ConsumerWidget {
             'reading data stay on this device unless you save a backup.',
           ),
         ),
+        // Credit the dictionary's licence asks for (CC BY 4.0).
+        const ListTile(
+          title: Text('Dictionary'),
+          subtitle: Text(
+            'Open English WordNet 2025 by the Open English WordNet team, '
+            'based on Princeton WordNet. Licensed under CC BY 4.0.',
+          ),
+        ),
         ListTile(
           title: const Text('Open-source licences'),
           trailing: const Icon(Icons.chevron_right),

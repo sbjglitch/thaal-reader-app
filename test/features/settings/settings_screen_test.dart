@@ -116,6 +116,9 @@ void main() {
 
     expect(find.text('1.2.3 (4)'), findsOneWidget);
     expect(find.textContaining('Reado works offline'), findsOneWidget);
+    expect(find.textContaining('Open English WordNet 2025'), findsOneWidget);
+    await tester.ensureVisible(find.text('Open-source licences'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open-source licences'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);

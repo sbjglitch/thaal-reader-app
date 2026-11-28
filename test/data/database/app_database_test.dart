@@ -49,16 +49,18 @@ void main() {
   }
 
   test(
-    'schema version 2 creates the six tables and documented indexes',
+    'schema version 4 creates the eight tables and documented indexes',
     () async {
-      expect(db.schemaVersion, 2);
+      expect(db.schemaVersion, 4);
       expect(await names('table'), [
         'bookmarks',
         'books',
         'collection_books',
         'collections',
         'highlights',
+        'quotes',
         'reading_progress',
+        'vocabulary_words',
       ]);
       expect(await names('index'), [
         'idx_bookmarks_book_created',
@@ -70,6 +72,9 @@ void main() {
         'idx_books_title',
         'idx_collection_books_book',
         'idx_highlights_book_created',
+        'idx_quotes_book_created',
+        'idx_quotes_created',
+        'idx_vocabulary_created',
       ]);
     },
   );

@@ -5,19 +5,24 @@ import '../../../app/theme/app_color_tokens.dart';
 import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../domain/entities/reading_data.dart';
+import '../../../services/reader/publication_reader.dart';
 import '../application/bookmarks.dart';
 
 /// "Chapter 3 · 42%" or "Page 12": what is known about where a bookmark
 /// points. Empty when the locator carries nothing displayable.
-String bookmarkLocationText(BookmarkEntry entry) {
-  final location = entry.location;
+String bookmarkLocationText(BookmarkEntry entry) =>
+    readingPlaceText(entry.book.format, entry.location);
+
+/// "Chapter 3 · 42%" or "Page 12" for a place in a book of [format];
+/// "Location unavailable" when [location] could not be read, and empty when
+/// it carries nothing displayable.
+String readingPlaceText(PublicationFormat format, ReaderPosition? location) {
   if (location == null) return 'Location unavailable';
   final parts = <String>[
     if (location.chapterTitle case final chapter?
         when chapter.trim().isNotEmpty)
       chapter.trim(),
-    if (entry.book.format == PublicationFormat.pdf &&
-        location.pageNumber != null)
+    if (format == PublicationFormat.pdf && location.pageNumber != null)
       'Page ${location.pageNumber}'
     else if (location.progression case final progression?)
       '${(progression * 100).round()}%',
