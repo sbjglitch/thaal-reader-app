@@ -1,0 +1,1803 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader — controls shown · Reado prototype</title>
+<!-- Preview only: the app bundles its fonts and makes no network calls. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap">
+<link rel="stylesheet" href="../_shared/tokens.css">
+<link rel="stylesheet" href="../_shared/base.css">
+<!--
+  Built from Figma "Reado" (evLCRS3UEMsBHEVqAMKoX4):
+    - Reader — Controls shown 225:1831 (Page 8): page cards, top bar 225:1946, bottom bar 225:1909
+    - Reader — Controls shown 196:4619 (Page 8): the full-screen reading page
+    - Reading settings sheet 218:1706 and the card page in 218:1699 (Page 8, Section 1)
+    - Reader tooltip 134:324, Reader slider 134:340, Theme option 158:645 (Components)
+  Values Figma leaves unbound are copied as local custom properties below, each
+  naming its node. Everything else comes from tokens.css.
+-->
+<style>
+  /* ---------- Preview layout ---------- */
+  .proto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-32);
+    align-items: flex-start;
+    justify-content: center;
+    padding: var(--space-32) var(--space-24) var(--space-48);
+  }
+  .proto__notes {
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+  .proto__notes ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+  .proto__notes li {
+    padding-left: var(--space-16);
+    position: relative;
+  }
+  .proto__notes li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 9px;
+    width: 4px;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--text-muted);
+  }
+  .proto__notes kbd {
+    font: inherit;
+    font-weight: 600;
+  }
+  .proto__reset {
+    align-self: flex-start;
+  }
+
+  /* ---------- Reader frame ---------- */
+  .reader {
+    --page-top: 51px;            /* below Status bar 138:573 */
+    --page-height: 823px;        /* Page 196:4621 */
+    --page-width: 402px;
+    --page-pad-x: 40px;          /* Page 196:4621 padding, off-scale */
+    --page-pad-y: 36px;
+    --page-para-gap: 14px;       /* Page 196:4621 gap, off-scale */
+    --sheet-card-inset: var(--space-16);     /* Page card in 218:1699 */
+    --sheet-card-height: 262px;
+    --sheet-top: 345px;          /* Reading settings sheet 218:1706 in 218:1697 */
+    --bottom-bar-h: 88px;        /* Reader bottom bar 196:4631 / 225:1909 */
+
+    /* Page cards while the controls show (Frame 1 225:1833 in 225:1831).
+       The card is 348 wide with 19 px of each neighbour peeking past an 8 px gap. */
+    --card-x: 27px;              /* 225:1834, off-scale: 19 peek + 8 gap */
+    --card-y: 123px;             /* below Reader top bar 225:1946 (51 + 72) */
+    --card-w: 348px;
+    --card-h: 663px;
+    --card-border: 1px;
+    --card-gap: var(--space-8);
+    --peek-scale: 0.958;         /* neighbours 225:1973 / 225:1978 are 635.4 tall: 635.4 / 663 */
+    --peek-step: calc(var(--card-w) * (1 + var(--peek-scale)) / 2 + var(--card-gap)); /* centre to centre */
+    /* The card shows the full-screen page scaled down whole, so line breaks
+       and margins stay the same. It fits the page's height inside the card's
+       border: (663 − 2) / 823. The ≈12 px left at each side is card. */
+    --card-scale: 0.8032;
+    --card-page-inset: calc((var(--card-w) - 2 * var(--card-border) - var(--page-width) * var(--card-scale)) / 2);
+    /* Where the scaled page sits, measured from the page's own position. */
+    --card-page-x: calc(var(--card-x) + var(--card-border) + var(--card-page-inset));
+    --card-page-y: calc(var(--card-y) - var(--page-top) + var(--card-border));
+
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --t-chrome: 250ms;
+    --t-sheet: 350ms;            /* matches the Figma prototype (Smart animate, 0.35 s) */
+    --t-morph: 340ms;            /* page ↔ card */
+    --t-turn: 300ms;
+    --t-expand: 220ms;           /* scrubber growing across the bar while dragging */
+    --reading-font: var(--font-reading);
+    --reading-size: var(--reading-body-size);
+    --reading-line: var(--reading-body-line);
+    --dim: 0;
+    background: var(--reader-page);
+    color: var(--reader-text);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .reader .status-bar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 3;
+    background: var(--reader-page);
+    transition: background-color var(--t-sheet) var(--ease-out);
+  }
+  .reader.is-controls .status-bar,
+  .reader.is-settings .status-bar {
+    background: transparent;
+  }
+
+  /* Background behind the page cards while the controls show. Figma fills
+     225:1831 with #F4F4F6 → #FFFFFF (unbound); here it is reader/backdrop
+     (proposed) → reader/page, the same values in Light, so it follows the
+     reading theme. */
+  .controls-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(to bottom, var(--reader-backdrop), var(--reader-page));
+    opacity: 0;
+    transition: opacity var(--t-morph) var(--ease-out);
+  }
+  .reader.is-controls .controls-bg {
+    opacity: 1;
+  }
+
+  /* Background behind the card while Reading settings is open (fill of 218:1697). */
+  .settings-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(to bottom, var(--bg-soft), var(--bg-page));
+    opacity: 0;
+    transition: opacity var(--t-sheet) var(--ease-out);
+  }
+  .reader.is-settings .settings-bg {
+    opacity: 1;
+  }
+
+  /* ---------- Page carousel ----------
+     Reading: the page fills the screen. Controls shown: the page scales down
+     whole into a card and the neighbouring pages slide in from the sides.
+     Settings: the page is clipped to the short card above the sheet. The text
+     is never laid out again for these states; only transforms and clips move,
+     so nothing reflows mid-animation. */
+  .carousel {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    touch-action: pan-y;
+  }
+  .current {
+    position: absolute;
+    inset: 0;
+    transform-origin: calc(var(--card-x) + var(--card-w) / 2) calc(var(--card-y) + var(--card-h) / 2);
+  }
+
+  /* The card behind the page (fill, border, shadow) and the brightness
+     stand-in over it share one shape, which moves between the full screen,
+     the card and the settings card. They hold no text. */
+  .page-shadow,
+  .page-dim {
+    position: absolute;
+    top: var(--page-top);
+    left: 0;
+    width: var(--page-width);
+    height: var(--page-height);
+    border-radius: 0;
+    transition:
+      top var(--t-morph) var(--ease-out),
+      left var(--t-morph) var(--ease-out),
+      width var(--t-morph) var(--ease-out),
+      height var(--t-morph) var(--ease-out),
+      border-radius var(--t-morph) var(--ease-out);
+  }
+  .reader.is-controls :is(.page-shadow, .page-dim) {
+    top: var(--card-y);
+    left: var(--card-x);
+    width: var(--card-w);
+    height: var(--card-h);
+    border-radius: var(--radius-3xl);
+  }
+  .reader.is-settings :is(.page-shadow, .page-dim) {
+    top: calc(var(--page-top) + var(--sheet-card-inset));
+    left: var(--sheet-card-inset);
+    width: calc(var(--page-width) - 2 * var(--sheet-card-inset));
+    height: var(--sheet-card-height);
+    border-radius: var(--radius-3xl);
+  }
+  .page-shadow {
+    border: var(--card-border) solid transparent;
+    background: var(--reader-page);
+    box-shadow: none;
+    transition:
+      top var(--t-morph) var(--ease-out),
+      left var(--t-morph) var(--ease-out),
+      width var(--t-morph) var(--ease-out),
+      height var(--t-morph) var(--ease-out),
+      border-color var(--t-morph) var(--ease-out),
+      border-radius var(--t-morph) var(--ease-out),
+      box-shadow var(--t-morph) var(--ease-out);
+  }
+  .reader.is-controls .page-shadow {
+    border-color: var(--reader-border);
+    box-shadow: var(--shadow-reader-card);
+  }
+  .reader.is-settings .page-shadow {
+    box-shadow: var(--shadow-page);
+  }
+  /* Brightness stand-in: darkens the page below the starting level. It sits
+     over the page so it darkens the text too, and covers the whole card. */
+  .page-dim {
+    background: var(--neutral-975);
+    opacity: var(--dim);
+    pointer-events: none;
+  }
+
+  /* The page has no fill of its own: .page-shadow behind it is the paper, so
+     the scaled page needs no rounded corners to sit inside the card. */
+  .page {
+    position: absolute;
+    top: var(--page-top);
+    left: 0;
+    width: var(--page-width);
+    height: var(--page-height);
+    overflow: hidden;
+    transform-origin: 0 0;
+    clip-path: inset(0 0 0 0 round 0);
+    transition:
+      transform var(--t-morph) var(--ease-out),
+      clip-path var(--t-morph) var(--ease-out);
+  }
+  .reader.is-controls .page {
+    transform: translate(var(--card-page-x), var(--card-page-y)) scale(var(--card-scale));
+  }
+  .reader.is-settings .page {
+    clip-path: inset(var(--sheet-card-inset) var(--sheet-card-inset) calc(var(--page-height) - var(--sheet-card-inset) - var(--sheet-card-height)) var(--sheet-card-inset) round var(--radius-3xl));
+    cursor: pointer;
+  }
+
+  /* Neighbouring pages: the card with the full-screen layout at the previous
+     or next page, at 95.8% (225:1973, 225:1978). They wait just off screen,
+     8 px from the page's edges, and slide in with it. */
+  .peek {
+    position: absolute;
+    top: var(--card-y);
+    left: var(--card-x);
+    width: var(--card-w);
+    height: var(--card-h);
+    border: var(--card-border) solid var(--reader-border);
+    border-radius: var(--radius-3xl);
+    background: var(--reader-page);
+    box-shadow: var(--shadow-reader-card);
+    overflow: hidden;
+    scale: var(--peek-scale);
+    translate: var(--peek-x) 0;
+    visibility: hidden;
+    transition:
+      translate var(--t-morph) var(--ease-out),
+      opacity var(--t-chrome) linear,
+      visibility 0s linear var(--t-morph);
+  }
+  .peek--prev { --peek-x: calc(-1 * var(--peek-step) - var(--card-x)); }
+  .peek--next { --peek-x: calc(var(--peek-step) + var(--card-x)); }
+  .reader.is-controls .peek {
+    visibility: visible;
+    transition:
+      translate var(--t-morph) var(--ease-out),
+      opacity var(--t-chrome) linear,
+      visibility 0s;
+  }
+  /* The neighbour's page, placed and scaled exactly as the card's page. */
+  .peek__page {
+    position: absolute;
+    top: 0;
+    left: var(--card-page-inset);
+    width: var(--page-width);
+    height: var(--page-height);
+    overflow: hidden;
+    transform-origin: 0 0;
+    transform: scale(var(--card-scale));
+  }
+  .reader.is-controls .peek--prev { --peek-x: calc(-1 * var(--peek-step)); }
+  .reader.is-controls .peek--next { --peek-x: var(--peek-step); }
+  .peek.is-empty {
+    opacity: 0;
+  }
+  /* Brightness stand-in, as on the page. */
+  .peek::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--neutral-975);
+    opacity: var(--dim);
+    pointer-events: none;
+  }
+
+  /* Tap targets for the neighbours: the 19 px that peeks, the gap, and the
+     edge of the card and of the scaled page's margin, so each is 48 wide
+     without covering text. */
+  .peek-hit {
+    position: absolute;
+    z-index: 1;
+    top: var(--card-y);
+    width: var(--size-tap-target);
+    height: var(--card-h);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-3xl);
+    background: transparent;
+    cursor: pointer;
+    visibility: hidden;
+  }
+  .peek-hit--prev { left: 0; }
+  .peek-hit--next { right: 0; }
+  .reader.is-controls .peek-hit {
+    visibility: visible;
+  }
+  .peek-hit:focus-visible {
+    outline: 2px solid var(--reader-accent);
+    outline-offset: -2px;
+  }
+
+  .page__columns {
+    width: var(--page-width);
+    height: var(--page-height);
+    padding: var(--page-pad-y) var(--page-pad-x);
+    column-width: calc(var(--page-width) - 2 * var(--page-pad-x));
+    column-gap: calc(2 * var(--page-pad-x));
+    column-fill: auto;
+    font-family: var(--reading-font);
+    font-size: calc(var(--reading-size) * var(--font-scale));
+    line-height: calc(var(--reading-line) * var(--font-scale));
+    font-weight: 400;
+    color: var(--reader-text);
+    transform: translateX(calc(-1 * var(--page-index, 0) * var(--page-width)));
+    transition: transform var(--t-turn) var(--ease-out);
+  }
+  .page__columns.no-anim {
+    transition: none;
+  }
+  .page__columns p + p {
+    margin-top: var(--page-para-gap);
+  }
+
+  /* Soft blur over the top of the card, as in 218:1699. */
+  .page__fade {
+    position: absolute;
+    top: var(--sheet-card-inset);
+    left: var(--sheet-card-inset);
+    right: var(--sheet-card-inset);
+    height: 64px;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+    mask-image: linear-gradient(to bottom, #000 30%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-sheet) var(--ease-out);
+  }
+  .reader.is-settings .page__fade {
+    opacity: 1;
+  }
+
+  /* Tap zones: previous | controls | next. */
+  .page__zones {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 30% 40% 30%;
+  }
+  .page__zone {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .page__zone:focus-visible {
+    outline: 2px solid var(--reader-accent);
+    outline-offset: -4px;
+  }
+  .reader.is-settings .page__zones {
+    pointer-events: none;
+  }
+  /* While the controls show, the whole scaled page is one "Hide controls"
+     target; the neighbours turn the page (.peek-hit). */
+  .reader.is-controls .page__zone:not([data-zone="toggle"]) {
+    display: none;
+  }
+  .reader.is-controls .page__zone[data-zone="toggle"] {
+    grid-column: 1 / -1;
+  }
+
+  /* ---------- Reader top bar (134:305, as placed in 225:1946) ----------
+     No bar fill or shadow: Back, Contents and Bookmark are round buttons
+     floating over the background. */
+  .reader-top-bar {
+    position: absolute;
+    z-index: 2;
+    top: var(--page-top);
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    padding: var(--space-12) var(--space-16);
+    transition:
+      translate var(--t-chrome) var(--ease-out),
+      opacity var(--t-chrome) var(--ease-out),
+      visibility 0s;
+  }
+  .reader-top-bar__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .reader-top-bar__title > * {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reader-top-bar__title .t-caption-small {
+    color: var(--reader-muted);
+  }
+  .reader-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--size-tap-target);
+    height: var(--size-tap-target);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    /* Figma: #FFFFFF unbound + 2 px background blur; mapped to reader/page,
+       the fill of the bottom bar's Reader controls. */
+    background: var(--reader-page);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    color: var(--reader-text);
+    cursor: pointer;
+  }
+  .reader-btn:focus-visible {
+    outline: 2px solid var(--reader-accent);
+    outline-offset: 2px;
+  }
+  /* Balances Back so the title stays centred (the invisible second slot in 196:4629). */
+  .reader-top-bar__spacer {
+    flex: none;
+    width: var(--size-tap-target);
+    height: var(--size-tap-target);
+  }
+  .bookmark-glyph path {
+    fill: none;
+    transition: fill 150ms ease;
+  }
+  .reader-btn[aria-pressed="true"] {
+    color: var(--reader-accent);
+  }
+  .reader-btn[aria-pressed="true"] .bookmark-glyph path {
+    fill: currentColor;
+  }
+
+  /* ---------- Reader bottom bar (196:4631) ---------- */
+  .reader-bottom-bar {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--bottom-bar-h);
+    padding: var(--space-12) var(--space-20) 28px; /* bottom 28, off-scale (225:1909) */
+    transition:
+      translate var(--t-chrome) var(--ease-out),
+      opacity var(--t-chrome) var(--ease-out),
+      visibility 0s;
+  }
+  .reader-bottom-bar__wash {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent, var(--reader-page));
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
+  }
+  .reader-controls {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    padding: 0 var(--space-8);   /* Controls 225:1912: px 8, gap 16 → scrubber 218 wide */
+    transition: padding var(--t-expand) var(--ease-out);
+  }
+  /* While dragging the scrubber, Search and Aa step aside and the scrubber
+     spans the whole Controls row (362, as Controls 196:4634). */
+  .reader-controls.is-expanded {
+    padding: 0;
+  }
+  .reader-controls.is-expanded .reader-control {
+    width: 0;
+    margin-right: calc(-1 * var(--space-16));
+    border-width: 0;
+    opacity: 0;
+    transform: scale(0.6);
+    pointer-events: none;
+  }
+  /* Reader control (134:323). This frame fills it with reader/page and a 1 px border. */
+  .reader-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--size-tap-target);
+    height: var(--size-tap-target);
+    padding: 0;
+    border: 1px solid var(--reader-border);
+    border-radius: var(--radius-full);
+    background: var(--reader-page);
+    color: var(--reader-text);
+    cursor: pointer;
+    overflow: hidden;
+    transition:
+      width var(--t-expand) var(--ease-out),
+      margin-right var(--t-expand) var(--ease-out),
+      opacity calc(var(--t-expand) * 0.6) var(--ease-out),
+      transform var(--t-expand) var(--ease-out);
+  }
+
+  /* Hidden chrome (reading and Reading settings): the bars ease out a short
+     way and fade, then leave the focus order. */
+  .reader:not(.is-controls) .reader-top-bar,
+  .reader:not(.is-controls) .reader-bottom-bar {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      translate var(--t-chrome) var(--ease-out),
+      opacity var(--t-chrome) var(--ease-out),
+      visibility 0s linear var(--t-chrome);
+  }
+  .reader:not(.is-controls) .reader-top-bar {
+    translate: 0 calc(-1 * var(--space-16));
+  }
+  .reader:not(.is-controls) .reader-bottom-bar {
+    translate: 0 var(--space-16);
+  }
+
+  /* ---------- Page scrubber (based on 196:4668, redesigned) ----------
+     A ruler track with a position marker. Ticks you have read are darker than
+     the ones ahead, and the marker shows the exact position, so progress is
+     never shown by colour alone. Dragging lifts the pill, turns the read part
+     orange and widens it across the bar. */
+  .scrubber {
+    --p: 0.38;                    /* progress, 0–1, set by the script */
+    --tick-unread: color-mix(in srgb, var(--reader-muted) 30%, transparent);
+    --tick-read: var(--reader-muted);
+    --wash: color-mix(in srgb, var(--reader-muted) 12%, transparent);
+    --marker: var(--reader-text);
+    --tick-gap: 10px;             /* minor tick every 10 px */
+    --tick-major: 50px;           /* taller tick every 5th */
+    --move: 200ms;
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: var(--size-tap-target);
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    padding: 0 var(--space-12);
+    border: 1px solid var(--reader-border);
+    border-radius: var(--radius-xl);   /* 225:1915 */
+    background: var(--reader-page);
+    overflow: hidden;
+    cursor: ew-resize;
+    touch-action: none;
+    transition:
+      background-color var(--t-expand) var(--ease-out),
+      box-shadow var(--t-expand) var(--ease-out),
+      border-color var(--t-expand) var(--ease-out);
+  }
+  .scrubber:focus-visible {
+    outline: 2px solid var(--reader-accent);
+    outline-offset: 2px;
+  }
+  .scrubber.is-scrubbing {
+    --tick-read: color-mix(in srgb, var(--reader-accent) 80%, transparent);
+    --wash: color-mix(in srgb, var(--reader-accent) 16%, transparent);
+    --marker: var(--reader-accent);
+    --move: 0ms;                  /* follow the finger exactly */
+    border-color: transparent;
+    background: var(--reader-chrome);
+    box-shadow: var(--shadow-floating);
+  }
+
+  .scrubber__track {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+  }
+  /* Wash from the pill's left edge up to the marker. */
+  .scrubber__wash {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-1 * var(--space-12));
+    width: calc(var(--p) * 100% + var(--space-12));
+    background: linear-gradient(to right, transparent, var(--wash));
+    transition: width var(--move) var(--ease-out);
+  }
+  .scrubber__ruler {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(to right, var(--tick) 0 2px, transparent 2px var(--tick-major)) left center / 100% 16px no-repeat,
+      repeating-linear-gradient(to right, var(--tick) 0 2px, transparent 2px var(--tick-gap)) left center / 100% 8px no-repeat;
+    --tick: var(--tick-unread);
+  }
+  .scrubber__ruler--read {
+    width: calc(var(--p) * 100%);
+    --tick: var(--tick-read);
+    transition: width var(--move) var(--ease-out);
+  }
+  .scrubber__marker {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--p) * 100%);
+    width: 2px;
+    height: 24px;
+    border-radius: var(--radius-full);
+    background: var(--marker);
+    box-shadow: 0 0 0 2px var(--reader-page);   /* keeps it clear of the ticks */
+    transform: translate(-50%, -50%);
+    transition:
+      left var(--move) var(--ease-out),
+      width 150ms var(--ease-out),
+      height 150ms var(--ease-out);
+  }
+  .scrubber.is-scrubbing .scrubber__marker {
+    width: 4px;
+    height: 30px;
+    box-shadow: 0 0 0 2px var(--reader-chrome);
+  }
+
+  .scrubber__divider {
+    flex: none;
+    width: 1px;
+    height: 24px;
+    background: var(--reader-border);
+  }
+  .scrubber__value {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    color: var(--reader-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* "of 434" appears while dragging, when there's room for it. */
+  .scrubber__total {
+    display: inline-block;
+    max-width: 0;
+    overflow: hidden;
+    color: var(--reader-muted);
+    font-weight: 400;
+    opacity: 0;
+    transition: max-width var(--t-expand) var(--ease-out), opacity var(--t-expand) var(--ease-out);
+  }
+  .scrubber.is-scrubbing .scrubber__total {
+    max-width: 60px;
+    opacity: 1;
+  }
+
+  /* Reader tooltip (134:324): inverted reader colours, radius 10 off-scale. */
+  .reader-tooltip {
+    --reader-tooltip-radius: 10px;
+    position: absolute;
+    bottom: calc(100% - var(--space-4));
+    left: 0;
+    padding: var(--space-8) var(--space-12);
+    border-radius: var(--reader-tooltip-radius);
+    background: var(--reader-text);
+    color: var(--reader-page);
+    box-shadow: var(--shadow-floating);
+    white-space: nowrap;
+    opacity: 0;
+    translate: var(--tip-x, 0px) 0;
+    transform: translateY(4px);
+    transition: opacity 120ms ease, transform 120ms ease;
+    pointer-events: none;
+  }
+  .reader-tooltip::after {
+    content: "";
+    position: absolute;
+    left: var(--arrow-x, 50%);
+    bottom: -4px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 1px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+  .reader-tooltip.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---------- Reading settings sheet (218:1706) ---------- */
+  .settings-sheet {
+    --settings-gap: 18px;        /* 218:1706 gap, off-scale */
+    --settings-group-gap: 10px;  /* Brightness/Theme/Font groups, off-scale */
+    position: absolute;
+    z-index: 4;
+    top: var(--sheet-top);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--settings-gap);
+    padding: 10px var(--space-24) 34px;   /* top 10, bottom 34 (safe area), off-scale */
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform var(--t-sheet) var(--ease-out), visibility 0s linear var(--t-sheet);
+  }
+  .reader.is-settings .settings-sheet {
+    transform: translateY(var(--drag-y, 0px));
+    visibility: visible;
+    transition: transform var(--t-sheet) var(--ease-out), visibility 0s;
+  }
+  .settings-sheet.is-dragging {
+    transition: none !important;
+  }
+  .settings-sheet__grab {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-8);
+    min-height: var(--size-tap-target);
+    padding: 0 var(--space-16);
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: grab;
+    touch-action: none;
+  }
+  .settings-sheet__handle {
+    display: block;
+    width: 36px;
+    height: 12px;
+    margin-top: 1px;
+    color: var(--border-strong);
+  }
+  .settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-group-gap);
+  }
+  .settings-group > .t-label,
+  .settings-row > .t-label {
+    color: var(--text-muted);
+  }
+
+  /* Brightness row */
+  .settings-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+  }
+  .settings-row .icon--18 {
+    color: var(--text-primary);
+  }
+  .slider {
+    --value: 34%;
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 28px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .slider:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .slider__track,
+  .slider__fill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 2px;
+  }
+  .slider__track {
+    right: 0;
+    background: var(--reader-border);
+  }
+  .slider__fill {
+    width: var(--value);
+    background: var(--accent-brand);
+  }
+  .slider__halo,
+  .slider__thumb {
+    position: absolute;
+    top: 50%;
+    left: var(--value);
+    border-radius: var(--radius-full);
+    transform: translate(-50%, -50%);
+  }
+  .slider__halo {
+    width: 28px;
+    height: 28px;
+    background: color-mix(in srgb, var(--accent-brand) 24%, transparent);
+  }
+  .slider__thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--accent-brand);
+  }
+  .slider[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .pill-toggle {
+    flex: none;
+    min-width: var(--size-tap-target);
+    height: 40px;          /* Auto 218:1718, inside a 48 target via margin */
+    margin: var(--space-4) 0;
+    padding: 0 var(--space-16);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .pill-toggle[aria-pressed="true"] {
+    border-color: var(--accent-brand);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  /* Theme options (158:645): fills are previews of each theme, raw per variant. */
+  .theme-options {
+    display: flex;
+    gap: 10px;   /* Options 218:1722, off-scale */
+  }
+  .theme-option {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+  }
+  .theme-option[aria-checked="true"] {
+    border: 2px solid var(--accent-brand);
+  }
+  .theme-option__sample {
+    font-family: var(--font-reading);
+    font-size: 18px;
+    line-height: normal;
+  }
+  .theme-option--light    { background: #ffffff; color: #111113; }
+  .theme-option--sepia    { background: #f4ecd8; color: #5b4636; }
+  .theme-option--dark     { background: #1c1c1e; color: #e5e5e7; }
+  .theme-option--twilight { background: #2b2d42; color: #d6d7e4; }
+
+  /* Segmented control (108:12) */
+  .segmented {
+    display: flex;
+    padding: 3px;   /* 218:1729, off-scale */
+    border-radius: var(--radius-lg);
+    background: var(--bg-soft);
+  }
+  .segment {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 42px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .segment[aria-checked="true"] {
+    background: var(--control-selected);
+    color: var(--text-primary);
+    box-shadow: 0 1px 1.5px rgba(17, 17, 19, 0.12); /* Segment selected, unbound */
+    font-family: var(--segment-font);
+    font-size: calc(var(--reading-body-size) * var(--font-scale));
+    line-height: calc(var(--reading-body-line) * var(--font-scale));
+    font-weight: 400;
+  }
+
+  /* Text size stepper (156:659) */
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+  }
+  .stepper__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-tap-target);
+    height: var(--size-tap-target);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--bg-soft);
+    color: var(--text-primary);
+    font-family: var(--font-reading);
+    line-height: 1;
+    cursor: pointer;
+  }
+  .stepper__btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .stepper__btn--smaller { font-size: 14px; }   /* inline previews, per 156:659 */
+  .stepper__btn--larger  { font-size: 20px; }
+  .stepper__value {
+    width: 28px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* More options row (218:1733) */
+  .more-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    min-height: 56px;
+    padding: 0 var(--space-4) 0 0;
+    border: 0;
+    border-top: 1px solid var(--border-default);
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+  .more-row__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .more-row__text .t-caption-small {
+    color: var(--text-muted);
+  }
+
+  /* Snackbar placement in the reader */
+  .reader .snackbar {
+    bottom: calc(var(--bottom-bar-h) + var(--space-16));
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 150ms ease, transform 150ms ease, bottom var(--t-chrome) var(--ease-out);
+    pointer-events: none;
+  }
+  .reader.is-chrome-hidden .snackbar {
+    bottom: calc(var(--safe-area-bottom) + var(--space-16));
+  }
+  .reader.is-settings .snackbar {
+    bottom: auto;
+    top: calc(var(--page-top) + var(--sheet-card-inset) + var(--sheet-card-height) - 48px - var(--space-12));
+  }
+  .reader .snackbar.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reader {
+      --t-chrome: 1ms;
+      --t-sheet: 1ms;
+      --t-turn: 1ms;
+      --t-expand: 1ms;
+      --t-morph: 1ms;
+    }
+  }
+</style>
+</head>
+<body>
+
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-arrow-left01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow-right01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16L14 12L10 8"/></symbol>
+  <symbol id="i-search01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></symbol>
+  <symbol id="i-left-to-right-list-bullet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 5.5L20 5.5" stroke-linecap="round"/><path d="M8 12.5L20 12.5" stroke-linecap="round"/><path d="M8 19.5L20 19.5" stroke-linecap="round"/><path d="M4.375 5.5H4.25M4.5 5.5C4.5 5.63807 4.38807 5.75 4.25 5.75C4.11193 5.75 4 5.63807 4 5.5C4 5.36193 4.11193 5.25 4.25 5.25C4.38807 5.25 4.5 5.36193 4.5 5.5Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.375 12.5H4.25M4.5 12.5C4.5 12.6381 4.38807 12.75 4.25 12.75C4.11193 12.75 4 12.6381 4 12.5C4 12.3619 4.11193 12.25 4.25 12.25C4.38807 12.25 4.5 12.3619 4.5 12.5Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.375 19.5H4.25M4.5 19.5C4.5 19.6381 4.38807 19.75 4.25 19.75C4.11193 19.75 4 19.6381 4 19.5C4 19.3619 4.11193 19.25 4.25 19.25C4.38807 19.25 4.5 19.3619 4.5 19.5Z" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun03" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2V3.5M12 20.5V22M19.0708 19.0713L18.0101 18.0106M5.98926 5.98926L4.9286 4.9286M22 12H20.5M3.5 12H2M19.0713 4.92871L18.0106 5.98937M5.98975 18.0107L4.92909 19.0714M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z"/></symbol>
+</svg>
+
+<header class="preview-bar">
+  <div class="preview-bar__text">
+    <p class="preview-bar__crumb t-caption muted"><a href="../index.html">Reado previews</a> / Reader</p>
+    <h1 class="t-heading">Reader — prototype</h1>
+    <p class="t-caption muted">Figma: Reader — Controls shown (225:1831), the reading page (196:4619) and the Reading settings sheet (218:1706).</p>
+  </div>
+  <div class="theme-toggle" role="group" aria-label="Reading theme">
+    <button type="button" class="t-label" data-set-reader="light" aria-pressed="true">Light</button>
+    <button type="button" class="t-label" data-set-reader="sepia" aria-pressed="false">Sepia</button>
+    <button type="button" class="t-label" data-set-reader="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<main class="proto">
+  <div class="phone reader is-controls" id="reader" data-reader="light">
+
+    <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+
+    <div class="controls-bg" aria-hidden="true"></div>
+    <div class="settings-bg" aria-hidden="true"></div>
+
+    <div class="carousel" id="carousel">
+    <!-- Each neighbour gets a copy of the page text from the script. -->
+    <div class="peek peek--prev" id="peek-prev" aria-hidden="true"><div class="peek__page"></div></div>
+    <div class="peek peek--next" id="peek-next" aria-hidden="true"><div class="peek__page"></div></div>
+
+    <div class="current" id="current">
+    <div class="page-shadow" aria-hidden="true"></div>
+
+    <section class="page" id="page" aria-label="Middlemarch, page">
+      <div class="page__columns" id="columns" aria-live="polite">
+        <p>Miss Brooke had that kind of beauty which seems to be thrown into relief by poor dress. Her hand and wrist were so finely formed that she could wear sleeves not less bare of style than those in which the Blessed Virgin appeared to Italian painters.</p>
+        <p>She was usually spoken of as being remarkably clever, but with the addition that her sister Celia had more common-sense.</p>
+        <p>Nevertheless, Celia wore scarcely more trimmings; and it was only to close observers that her dress differed from her sister’s, and had a shade of coquetry in its arrangements; for Miss Brooke’s plain dressing was due to mixed conditions, in most of which her sister shared.</p>
+        <p>The pride of being ladies had something to do with it: the Brooke connections, though not exactly aristocratic, were unquestionably “good”: if you inquired backward for a generation or two, you would not find any yard-measuring or parcel-tying forefathers — anything lower than an admiral or a clergyman.</p>
+        <p>Young women of such birth, living in a quiet country-house, and attending a village church hardly larger than a parlour, naturally regarded frippery as the ambition of a huckster’s daughter.</p>
+        <p>Then there was well-bred economy, which in those days made show in dress the first item to be deducted from, when any margin was required for expenses more distinctive of rank. Such reasons would have been enough to account for plain dress, quite apart from religious feeling; but in Miss Brooke’s case, religion alone would have determined it; and Celia mildly acquiesced in all her sister’s sentiments, only infusing them with that common-sense which is able to accept momentous doctrines without any eccentric agitation.</p>
+        <p>Dorothea knew many passages of Pascal’s Pensées and of Jeremy Taylor by heart; and to her the destinies of mankind, seen by the light of Christianity, made the solicitudes of feminine fashion appear an occupation for Bedlam.</p>
+        <p>She could not reconcile the anxieties of a spiritual life involving eternal consequences, with a keen interest in gimp and artificial protrusions of drapery. Her mind was theoretic, and yearned by its nature after some lofty conception of the world which might frankly include the parish of Tipton and her own rule of conduct there; she was enamoured of intensity and greatness, and rash in embracing whatever seemed to her to have those aspects.</p>
+        <p>Certainly such elements in the character of a marriageable girl tended to interfere with her lot, and hinder it from being decided according to custom, by good looks, vanity, and merely canine affection.</p>
+        <p>With all this, she, the elder of the sisters, was not yet twenty, and they had both been educated, since they were about twelve years old and had lost their parents, on plans at once narrow and promiscuous, first in an English family and afterwards in a Swiss family at Lausanne, their bachelor uncle and guardian trying in this way to remedy the disadvantages of their orphaned condition.</p>
+        <p>It was hardly a year since they had come to live at Tipton Grange with their uncle, a man nearly sixty, of acquiescent temper, miscellaneous opinions, and uncertain vote.</p>
+        <p>He had travelled in his younger years, and was held in this part of the county to have contracted a too rambling habit of mind. Mr Brooke’s conclusions were as difficult to predict as the weather: it was only safe to say that he would act with benevolent intentions, and that he would spend as little money as possible in carrying them out.</p>
+        <span id="end-marker"></span>
+      </div>
+      <div class="page__fade" aria-hidden="true"></div>
+      <div class="page__zones">
+        <button class="page__zone" type="button" data-zone="prev" aria-label="Previous page"></button>
+        <button class="page__zone" type="button" data-zone="toggle" aria-label="Hide controls"></button>
+        <button class="page__zone" type="button" data-zone="next" aria-label="Next page"></button>
+      </div>
+    </section>
+    <div class="page-dim" aria-hidden="true"></div>
+    </div>
+
+    <button class="peek-hit peek-hit--prev" type="button" id="peek-hit-prev" aria-label="Previous page"></button>
+    <button class="peek-hit peek-hit--next" type="button" id="peek-hit-next" aria-label="Next page"></button>
+    </div>
+
+    <header class="reader-top-bar" id="top-bar">
+      <button class="reader-btn" type="button" data-todo="The Library isn’t part of this prototype." aria-label="Back to library"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+      <span class="reader-top-bar__spacer" aria-hidden="true"></span>
+      <div class="reader-top-bar__title">
+        <p class="t-label">Middlemarch</p>
+        <p class="t-caption-small">Chapter I</p>
+      </div>
+      <button class="reader-btn" type="button" data-todo="Contents isn’t part of this prototype." aria-label="Contents"><svg class="icon" aria-hidden="true"><use href="#i-left-to-right-list-bullet"/></svg></button>
+      <button class="reader-btn" type="button" id="bookmark" aria-pressed="false" aria-label="Add bookmark">
+        <svg class="icon bookmark-glyph" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z"/></svg>
+      </button>
+    </header>
+
+    <div class="reader-bottom-bar" id="bottom-bar">
+      <div class="reader-bottom-bar__wash" aria-hidden="true"></div>
+      <div class="reader-tooltip t-label" id="tooltip" aria-hidden="true">Page 165 of 434</div>
+      <div class="reader-controls">
+        <button class="reader-control" type="button" data-todo="Search isn’t part of this prototype." aria-label="Search in book"><svg class="icon" aria-hidden="true"><use href="#i-search01"/></svg></button>
+        <button class="reader-control t-button" type="button" id="open-settings" aria-label="Reading settings" aria-haspopup="dialog" aria-expanded="false">Aa</button>
+        <div class="scrubber" id="scrubber" role="slider" tabindex="0" aria-label="Position in book" aria-valuemin="1" aria-valuemax="434" aria-valuenow="165" aria-valuetext="Page 165 of 434">
+          <span class="scrubber__track" id="scrubber-track" aria-hidden="true">
+            <span class="scrubber__wash"></span>
+            <span class="scrubber__ruler"></span>
+            <span class="scrubber__ruler scrubber__ruler--read"></span>
+            <span class="scrubber__marker" id="scrubber-marker"></span>
+          </span>
+          <span class="scrubber__divider" aria-hidden="true"></span>
+          <span class="scrubber__value t-caption-small-strong" aria-hidden="true"><span id="page-number">165</span><span class="scrubber__total">&nbsp;of 434</span></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="settings-sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button class="settings-sheet__grab" type="button" id="sheet-grab" aria-label="Close reading settings">
+        <svg class="settings-sheet__handle" viewBox="0 0 36 12" aria-hidden="true"><path fill="currentColor" d="M0 2.28711C0 0.633887 1.70163 -0.471959 3.21236 0.199476L15.157 5.50822C16.967 6.31264 19.033 6.31264 20.843 5.50822L32.7876 0.199478C34.2984 -0.471958 36 0.633887 36 2.28711C36 3.18993 35.4683 4.00806 34.6433 4.37473L20.843 10.5082C19.033 11.3126 16.967 11.3126 15.157 10.5082L1.35669 4.37473C0.531687 4.00806 0 3.18993 0 2.28711Z"/></svg>
+        <span class="t-label" id="sheet-title">Reading settings</span>
+      </button>
+
+      <div class="settings-group">
+        <p class="t-label" id="brightness-label">Brightness</p>
+        <div class="settings-row">
+          <svg class="icon icon--18" aria-hidden="true"><use href="#i-sun03"/></svg>
+          <div class="slider" id="brightness" role="slider" tabindex="0" aria-labelledby="brightness-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34" aria-valuetext="34%">
+            <span class="slider__track"></span>
+            <span class="slider__fill"></span>
+            <span class="slider__halo"></span>
+            <span class="slider__thumb"></span>
+          </div>
+          <button class="pill-toggle t-caption-small" type="button" id="auto-brightness" aria-pressed="false">Auto</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <p class="t-label" id="theme-label">Theme</p>
+        <div class="theme-options" role="radiogroup" aria-labelledby="theme-label">
+          <button class="theme-option theme-option--light" type="button" role="radio" aria-checked="true" data-theme-option="light"><span class="theme-option__sample" aria-hidden="true">Aa</span><span class="t-caption-small">Light</span></button>
+          <button class="theme-option theme-option--sepia" type="button" role="radio" aria-checked="false" data-theme-option="sepia"><span class="theme-option__sample" aria-hidden="true">Aa</span><span class="t-caption-small">Sepia</span></button>
+          <button class="theme-option theme-option--dark" type="button" role="radio" aria-checked="false" data-theme-option="dark"><span class="theme-option__sample" aria-hidden="true">Aa</span><span class="t-caption-small">Dark</span></button>
+          <button class="theme-option theme-option--twilight" type="button" role="radio" aria-checked="false" data-theme-option="twilight"><span class="theme-option__sample" aria-hidden="true">Aa</span><span class="t-caption-small">Twilight</span></button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <p class="t-label" id="font-label">Font</p>
+        <div class="segmented" role="radiogroup" aria-labelledby="font-label">
+          <button class="segment t-label" type="button" role="radio" aria-checked="false" data-font="original" style="--segment-font: Georgia, 'Times New Roman', serif">Original</button>
+          <button class="segment t-label" type="button" role="radio" aria-checked="true" data-font="serif" style="--segment-font: var(--font-reading)">Serif</button>
+          <button class="segment t-label" type="button" role="radio" aria-checked="false" data-font="sans" style="--segment-font: var(--font-ui)">Sans-serif</button>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <p class="t-label" id="size-label" style="flex: 1 1 auto">Text size</p>
+        <div class="stepper" role="group" aria-labelledby="size-label">
+          <button class="stepper__btn stepper__btn--smaller" type="button" id="size-down" aria-label="Smaller text">A</button>
+          <output class="stepper__value t-body-strong" id="size-value" aria-live="polite">18</output>
+          <button class="stepper__btn stepper__btn--larger" type="button" id="size-up" aria-label="Larger text">A</button>
+        </div>
+      </div>
+
+      <button class="more-row" type="button" data-todo="More options isn’t part of this prototype.">
+        <span class="more-row__text">
+          <span class="t-body-strong">More options</span>
+          <span class="t-caption-small">Page turning, animation, margins, alignment, reset</span>
+        </span>
+        <svg class="icon icon--20" aria-hidden="true"><use href="#i-arrow-right01"/></svg>
+      </button>
+    </section>
+
+    <div class="snackbar" id="snackbar" role="status" aria-live="polite"><p class="snackbar__message t-caption"></p></div>
+  </div>
+
+  <aside class="proto__notes" aria-label="How to use this prototype">
+    <h2 class="t-heading-sm">Try it</h2>
+    <ul class="t-caption">
+      <li>The prototype opens with the controls shown: the page is scaled down whole into a card, with the same lines and margins as full screen, and the previous and next pages peek at the sides. Tap the card to hide the controls; the page grows back to fill the screen.</li>
+      <li>While reading, tap the middle of the page to bring the controls back. Tap the left or right edge, swipe, or press <kbd>←</kbd> <kbd>→</kbd> to turn the page.</li>
+      <li>With the controls shown, swipe the cards (they follow your finger), tap a peeking page, or press <kbd>←</kbd> <kbd>→</kbd> to move to the previous or next page.</li>
+      <li>Drag the page scrubber to jump through the book: it grows across the bar, and the cards slide to show where you’ll land. You can also tap a point on it, or focus it and use the arrow keys.</li>
+      <li>Tap the bookmark to add or remove one.</li>
+      <li>Tap <strong>Aa</strong> for Reading settings: the card moves up above the sheet. Change the theme, font, text size and brightness, and watch the page update. Close it by tapping the card or the handle, dragging the sheet down, or pressing <kbd>Esc</kbd>; the cards come back.</li>
+    </ul>
+    <h2 class="t-heading-sm">Not in this prototype</h2>
+    <ul class="t-caption muted">
+      <li>Back, Contents, Search and More options only show a message.</li>
+      <li>Twilight has no reader colours in Figma yet, so it can’t be chosen.</li>
+      <li>The book has only a few pages of text, so jumping with the scrubber repeats them.</li>      <li>Brightness darkens the page below the starting level; it can’t brighten the screen.</li>
+    </ul>
+    <button class="btn btn--secondary t-button proto__reset" type="button" id="reset">Reset prototype</button>
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOTAL_PAGES = 434;
+  var START_PAGE = 165;
+  var SIZE_MIN = 14, SIZE_MAX = 28, SIZE_DEFAULT = 18;
+  var BRIGHTNESS_DEFAULT = 34; // Reader slider 134:327 sits at 34%
+
+  var root = document.documentElement;
+  var reader = document.getElementById('reader');
+  var page = document.getElementById('page');
+  var columns = document.getElementById('columns');
+  var endMarker = document.getElementById('end-marker');
+  var toggleZone = page.querySelector('[data-zone="toggle"]');
+  var bookmark = document.getElementById('bookmark');
+  var openSettings = document.getElementById('open-settings');
+  var scrubber = document.getElementById('scrubber');
+  var pageNumberEl = document.getElementById('page-number');
+  var tooltip = document.getElementById('tooltip');
+  var sheet = document.getElementById('sheet');
+  var sheetGrab = document.getElementById('sheet-grab');
+  var brightness = document.getElementById('brightness');
+  var autoBrightness = document.getElementById('auto-brightness');
+  var sizeDown = document.getElementById('size-down');
+  var sizeUp = document.getElementById('size-up');
+  var sizeValue = document.getElementById('size-value');
+  var snackbar = document.getElementById('snackbar');
+  var snackbarMessage = snackbar.querySelector('.snackbar__message');
+  var carousel = document.getElementById('carousel');
+  var currentGroup = document.getElementById('current');
+  var peekPrev = document.getElementById('peek-prev');
+  var peekNext = document.getElementById('peek-next');
+  var peekHitPrev = document.getElementById('peek-hit-prev');
+  var peekHitNext = document.getElementById('peek-hit-next');
+  // Each neighbour shows a copy of the page text in the same layout (same
+  // width, font and size, so the same line breaks), moved to its own page.
+  var peekColumns = [peekPrev, peekNext].map(function (peek) {
+    var copy = columns.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.removeAttribute('aria-live');
+    copy.classList.add('no-anim');
+    copy.querySelector('#end-marker').removeAttribute('id');
+    peek.querySelector('.peek__page').appendChild(copy);
+    return copy;
+  });
+
+  // Mirrors --card-w, --card-gap and --peek-scale: the distance between the
+  // centres of neighbouring cards, which is how far one page turn moves them.
+  var PEEK_SCALE = 0.958;
+  var PEEK_STEP = 348 * (1 + PEEK_SCALE) / 2 + 8;
+  var EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+  var state = {
+    pageNumber: START_PAGE,
+    localPages: 1,
+    chromeHidden: false,
+    settingsOpen: false,
+    bookmarked: {},
+    theme: 'light',
+    font: 'serif',
+    size: SIZE_DEFAULT,
+    brightness: BRIGHTNESS_DEFAULT,
+    autoBrightness: false
+  };
+
+  // Keeps drags going outside the element; harmless if capture isn't possible.
+  function capture(el, pointerId) {
+    try { el.setPointerCapture(pointerId); } catch (err) { /* no active pointer */ }
+  }
+
+  /* ---------- Snackbar ---------- */
+  var snackTimer = null;
+  function showSnackbar(text) {
+    snackbarMessage.textContent = text;
+    snackbar.classList.add('is-visible');
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(function () { snackbar.classList.remove('is-visible'); }, 2600);
+  }
+
+  /* ---------- Pagination ---------- */
+  function measurePages() {
+    var c = columns.getBoundingClientRect();
+    var m = endMarker.getBoundingClientRect();
+    // The page may be scaled into the card; measure in its own pixels.
+    var width = page.offsetWidth * (c.width / columns.offsetWidth || 1);
+    state.localPages = Math.max(1, Math.floor((m.left - c.left) / width) + 1);
+  }
+  function localIndexFor(pageNumber) {
+    var n = state.localPages;
+    return (((pageNumber - START_PAGE) % n) + n) % n;
+  }
+  function renderPeeks(pageNumber) {
+    peekColumns[0].style.setProperty('--page-index', localIndexFor(pageNumber - 1));
+    peekColumns[1].style.setProperty('--page-index', localIndexFor(pageNumber + 1));
+    peekPrev.classList.toggle('is-empty', pageNumber <= 1);
+    peekNext.classList.toggle('is-empty', pageNumber >= TOTAL_PAGES);
+    peekHitPrev.hidden = pageNumber <= 1;
+    peekHitNext.hidden = pageNumber >= TOTAL_PAGES;
+  }
+
+  // Slides the card carousel from an offset back to rest. dir is the page
+  // turn (+1 next, -1 previous) so the cards also swap sizes; 0 just settles.
+  var carouselAnims = [];
+  function stopCarousel() {
+    carouselAnims.forEach(function (a) { a.cancel(); });
+    carouselAnims = [];
+  }
+  function animateCarousel(fromX, dir, duration) {
+    stopCarousel();
+    if (!carousel.animate) return;
+    if (reduceMotion.matches) {
+      if (dir) carouselAnims.push(carousel.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 120 }));
+      return;
+    }
+    var timing = { duration: duration || 320, easing: EASE_OUT };
+    carouselAnims.push(carousel.animate([{ translate: fromX + 'px 0' }, { translate: '0 0' }], timing));
+    if (dir) {
+      // The page that was a neighbour grows into the card; the old card shrinks.
+      carouselAnims.push(currentGroup.animate([{ scale: String(PEEK_SCALE) }, { scale: '1' }], timing));
+      carouselAnims.push((dir > 0 ? peekPrev : peekNext).animate([{ scale: '1' }, { scale: String(PEEK_SCALE) }], timing));
+    }
+  }
+  function isControls() {
+    return reader.classList.contains('is-controls');
+  }
+  var lastLocalIndex = 0;
+  function renderPage(animate) {
+    var index = localIndexFor(state.pageNumber);
+    // With the controls shown the cards move instead, so the text inside the
+    // card changes in place.
+    var jump = Math.abs(index - lastLocalIndex) > 1 || animate === false || isControls();
+    if (jump) {
+      columns.classList.add('no-anim');
+      columns.style.setProperty('--page-index', index);
+      void columns.offsetWidth;
+      columns.classList.remove('no-anim');
+    } else {
+      columns.style.setProperty('--page-index', index);
+    }
+    lastLocalIndex = index;
+    shownPage = state.pageNumber;
+    renderPeeks(state.pageNumber);
+    renderScrubber(state.pageNumber);
+    renderBookmark();
+  }
+
+  // Shows a page with a short slide: in from the right when moving forward,
+  // from the left when moving back. Used while dragging the scrubber and for
+  // jumps, where the old and new pages aren't next to each other.
+  var shownPage = START_PAGE;
+  var slideAnimation = null;
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function slideToPage(pageNumber) {
+    if (pageNumber === shownPage) return;
+    var dir = pageNumber > shownPage ? 1 : -1;
+    shownPage = pageNumber;
+    var index = localIndexFor(pageNumber);
+    columns.classList.add('no-anim');
+    columns.style.setProperty('--page-index', index);
+    void columns.offsetWidth;
+    columns.classList.remove('no-anim');
+    lastLocalIndex = index;
+    renderPeeks(pageNumber);
+    if (slideAnimation) slideAnimation.cancel();
+    if (!columns.animate) return;
+    // With the controls shown, the cards nudge in the direction of travel and
+    // their text fades up, so the whole strip reads as moving.
+    if (isControls()) {
+      animateCarousel(reduceMotion.matches ? 0 : 40 * dir, 0, 240);
+      var fade = reduceMotion.matches ? [{ opacity: 0.4 }, { opacity: 1 }] : [{ opacity: 0.25 }, { opacity: 1 }];
+      [columns].concat(peekColumns).forEach(function (el) {
+        carouselAnims.push(el.animate(fade, { duration: reduceMotion.matches ? 120 : 240, easing: EASE_OUT }));
+      });
+      return;
+    }
+    var from = reduceMotion.matches
+      ? { opacity: 0.4 }
+      : { translate: (32 * dir) + 'px 0', opacity: 0.25 };
+    var to = reduceMotion.matches ? { opacity: 1 } : { translate: '0 0', opacity: 1 };
+    slideAnimation = columns.animate([from, to], {
+      duration: reduceMotion.matches ? 120 : 240,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+    });
+  }
+  function goTo(pageNumber, animate) {
+    var next = Math.min(TOTAL_PAGES, Math.max(1, pageNumber));
+    if (next === state.pageNumber && animate !== false) return;
+    state.pageNumber = next;
+    renderPage(animate);
+  }
+  // fromX: where the cards are now, if a swipe has already moved them.
+  function turn(delta, fromX) {
+    if (state.settingsOpen) return;
+    if (state.pageNumber + delta < 1 || state.pageNumber + delta > TOTAL_PAGES) {
+      if (fromX) animateCarousel(fromX, 0);
+      return;
+    }
+    goTo(state.pageNumber + delta);
+    // The neighbour that was peeking becomes the card.
+    if (isControls()) animateCarousel((fromX || 0) + delta * PEEK_STEP, delta);
+  }
+
+  /* ---------- Modes: reading, controls shown, Reading settings ---------- */
+  function setMode(mode) {
+    state.chromeHidden = mode === 'reading';
+    state.settingsOpen = mode === 'settings';
+    stopCarousel();
+    reader.classList.toggle('is-chrome-hidden', mode === 'reading');
+    reader.classList.toggle('is-controls', mode === 'controls');
+    reader.classList.toggle('is-settings', mode === 'settings');
+    toggleZone.setAttribute('aria-label', mode === 'reading' ? 'Show controls' : 'Hide controls');
+  }
+  function setChromeHidden(hidden) {
+    setMode(hidden ? 'reading' : 'controls');
+  }
+
+  /* ---------- Page taps and swipes ----------
+     Reading: a swipe turns the page when you let go. Controls shown: the
+     cards follow your finger, and let go past 40 px to turn. */
+  var swipe = null;
+  var suppressClick = false;
+  carousel.addEventListener('pointerdown', function (e) {
+    if (state.settingsOpen) return;
+    swipe = { x: e.clientX, y: e.clientY, dx: 0, dragging: false };
+    suppressClick = false;
+  });
+  carousel.addEventListener('pointermove', function (e) {
+    if (!swipe || !isControls()) return;
+    var dx = e.clientX - swipe.x;
+    var dy = e.clientY - swipe.y;
+    if (!swipe.dragging) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+      swipe.dragging = true;
+      stopCarousel();
+      // Capture only once it is a drag, so a plain tap still reaches its button.
+      capture(carousel, e.pointerId);
+    }
+    var atEnd = (dx > 0 && state.pageNumber <= 1) || (dx < 0 && state.pageNumber >= TOTAL_PAGES);
+    swipe.dx = atEnd ? dx / 3 : dx;
+    carousel.style.translate = swipe.dx + 'px 0';
+  });
+  carousel.addEventListener('pointerup', function (e) {
+    if (!swipe) return;
+    var s = swipe;
+    var dx = e.clientX - s.x;
+    var dy = e.clientY - s.y;
+    swipe = null;
+    carousel.style.removeProperty('translate');
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      suppressClick = true;
+      turn(dx < 0 ? 1 : -1, s.dx);
+    } else if (s.dragging) {
+      suppressClick = true;
+      animateCarousel(s.dx, 0);
+    }
+  });
+  carousel.addEventListener('pointercancel', function () {
+    if (swipe && swipe.dragging) animateCarousel(swipe.dx, 0);
+    swipe = null;
+    carousel.style.removeProperty('translate');
+  });
+  page.querySelectorAll('.page__zone').forEach(function (zone) {
+    zone.addEventListener('click', function () {
+      if (suppressClick) { suppressClick = false; return; }
+      var kind = zone.dataset.zone;
+      // While the controls show, a tap on the card hides them.
+      if (!state.chromeHidden) { setChromeHidden(true); return; }
+      if (kind === 'toggle') setChromeHidden(false);
+      else turn(kind === 'next' ? 1 : -1);
+    });
+  });
+  // Tapping a peeking page turns to it.
+  [[peekHitPrev, -1], [peekHitNext, 1]].forEach(function (pair) {
+    pair[0].addEventListener('click', function () {
+      if (suppressClick) { suppressClick = false; return; }
+      turn(pair[1]);
+    });
+  });
+  page.addEventListener('click', function () {
+    if (state.settingsOpen) closeSheet();
+  });
+
+  /* ---------- Bookmark ---------- */
+  function renderBookmark() {
+    var on = !!state.bookmarked[state.pageNumber];
+    bookmark.setAttribute('aria-pressed', String(on));
+    bookmark.setAttribute('aria-label', on ? 'Remove bookmark' : 'Add bookmark');
+  }
+  bookmark.addEventListener('click', function () {
+    var on = !state.bookmarked[state.pageNumber];
+    if (on) state.bookmarked[state.pageNumber] = true;
+    else delete state.bookmarked[state.pageNumber];
+    renderBookmark();
+    showSnackbar(on ? 'Bookmark added' : 'Bookmark removed');
+  });
+
+  /* ---------- Not-built controls ---------- */
+  document.querySelectorAll('[data-todo]').forEach(function (b) {
+    b.addEventListener('click', function () { showSnackbar(b.dataset.todo); });
+  });
+
+  /* ---------- Scrubber ---------- */
+  var controls = scrubber.parentElement;
+  var track = document.getElementById('scrubber-track');
+  var marker = document.getElementById('scrubber-marker');
+  var bottomBar = document.getElementById('bottom-bar');
+  function progressFor(pageNumber) {
+    return (pageNumber - 1) / (TOTAL_PAGES - 1);
+  }
+  function renderScrubber(pageNumber) {
+    scrubber.style.setProperty('--p', progressFor(pageNumber).toFixed(4));
+    pageNumberEl.textContent = pageNumber;
+    var text = 'Page ' + pageNumber + ' of ' + TOTAL_PAGES;
+    scrubber.setAttribute('aria-valuenow', pageNumber);
+    scrubber.setAttribute('aria-valuetext', text);
+    tooltip.textContent = text;
+  }
+  // The tooltip follows the marker's real position every frame, so it stays
+  // on it while the scrubber widens.
+  var tipFrame = null;
+  function placeTooltip() {
+    var bar = bottomBar.getBoundingClientRect();
+    var m = marker.getBoundingClientRect();
+    var edge = m.left + m.width / 2 - bar.left;
+    var tipW = tooltip.offsetWidth;
+    var x = Math.min(bar.width - tipW - 12, Math.max(12, edge - tipW / 2));
+    tooltip.style.setProperty('--tip-x', x + 'px');
+    tooltip.style.setProperty('--arrow-x', Math.min(tipW - 10, Math.max(10, edge - x)) + 'px');
+    tipFrame = requestAnimationFrame(placeTooltip);
+  }
+  function clampPage(n) {
+    return Math.min(TOTAL_PAGES, Math.max(1, Math.round(n)));
+  }
+  // Dragging moves the position relative to where it was, so pressing on the
+  // scrubber doesn't jump while it grows. A tap without a drag jumps to the
+  // tapped point on the ruler.
+  var scrubbing = null;
+  // While dragging, the page follows the scrubber, at most every 90 ms so a
+  // fast drag doesn't flicker; the last position always shows.
+  var previewTimer = null;
+  var previewAt = 0;
+  function previewPage(pageNumber) {
+    clearTimeout(previewTimer);
+    var wait = 90 - (Date.now() - previewAt);
+    if (wait <= 0) {
+      previewAt = Date.now();
+      slideToPage(pageNumber);
+    } else {
+      previewTimer = setTimeout(function () { previewPage(pageNumber); }, wait);
+    }
+  }
+  scrubber.addEventListener('pointerdown', function (e) {
+    var t = track.getBoundingClientRect();
+    var tapP = Math.min(1, Math.max(0, (e.clientX - t.left) / t.width));
+    scrubbing = {
+      x: e.clientX,
+      from: state.pageNumber,
+      page: state.pageNumber,
+      tapPage: clampPage(tapP * (TOTAL_PAGES - 1) + 1),
+      moved: false
+    };
+    capture(scrubber, e.pointerId);
+    controls.classList.add('is-expanded');
+    scrubber.classList.add('is-scrubbing');
+    renderScrubber(state.pageNumber);
+    cancelAnimationFrame(tipFrame);
+    placeTooltip();
+    tooltip.classList.add('is-visible');
+  });
+  scrubber.addEventListener('pointermove', function (e) {
+    if (!scrubbing) return;
+    var dx = e.clientX - scrubbing.x;
+    if (Math.abs(dx) > 3) scrubbing.moved = true;
+    if (!scrubbing.moved) return;
+    var width = track.getBoundingClientRect().width;
+    scrubbing.page = clampPage(scrubbing.from + (dx / width) * (TOTAL_PAGES - 1));
+    renderScrubber(scrubbing.page);
+    previewPage(scrubbing.page);
+  });
+  function stopScrubbing() {
+    clearTimeout(previewTimer);
+    controls.classList.remove('is-expanded');
+    scrubber.classList.remove('is-scrubbing');
+    tooltip.classList.remove('is-visible');
+    cancelAnimationFrame(tipFrame);
+    tipFrame = null;
+  }
+  scrubber.addEventListener('pointerup', function () {
+    if (!scrubbing) return;
+    var target = scrubbing.moved ? scrubbing.page : scrubbing.tapPage;
+    scrubbing = null;
+    stopScrubbing();
+    slideToPage(clampPage(target));
+    goTo(target, false);
+  });
+  scrubber.addEventListener('pointercancel', function () {
+    scrubbing = null;
+    stopScrubbing();
+    slideToPage(state.pageNumber);
+    renderScrubber(state.pageNumber);
+  });
+  scrubber.addEventListener('keydown', function (e) {
+    var step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+    var jumpTo = e.key === 'Home' ? 1 : e.key === 'End' ? TOTAL_PAGES : null;
+    if (jumpTo === null && !step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (jumpTo === null && Math.abs(step) === 1) { turn(step); return; }
+    var next = clampPage(jumpTo === null ? state.pageNumber + step : jumpTo);
+    slideToPage(next);
+    goTo(next, false);
+  });
+
+  /* ---------- Reading settings sheet ---------- */
+  function openSheet() {
+    setMode('settings');
+    openSettings.setAttribute('aria-expanded', 'true');
+    page.setAttribute('aria-label', 'Page preview. Tap to close reading settings');
+    setTimeout(function () { sheetGrab.focus({ preventScroll: true }); }, 50);
+  }
+  function closeSheet() {
+    sheet.style.removeProperty('--drag-y');
+    openSettings.setAttribute('aria-expanded', 'false');
+    page.setAttribute('aria-label', 'Middlemarch, page');
+    // Settings open from the controls; go back to the card layout.
+    setMode('controls');
+    openSettings.focus({ preventScroll: true });
+  }
+  openSettings.addEventListener('click', openSheet);
+
+  // Drag the sheet down by its handle to close it; a tap closes it too.
+  var sheetDrag = null;
+  sheetGrab.addEventListener('pointerdown', function (e) {
+    sheetDrag = { y: e.clientY, dy: 0 };
+    capture(sheetGrab, e.pointerId);
+    sheet.classList.add('is-dragging');
+  });
+  sheetGrab.addEventListener('pointermove', function (e) {
+    if (!sheetDrag) return;
+    sheetDrag.dy = Math.max(0, e.clientY - sheetDrag.y);
+    sheet.style.setProperty('--drag-y', sheetDrag.dy + 'px');
+  });
+  sheetGrab.addEventListener('pointerup', function () {
+    if (!sheetDrag) return;
+    var dy = sheetDrag.dy;
+    sheetDrag = null;
+    sheet.classList.remove('is-dragging');
+    if (dy > 90 || dy < 4) closeSheet();
+    else sheet.style.removeProperty('--drag-y');
+  });
+  sheetGrab.addEventListener('pointercancel', function () {
+    sheetDrag = null;
+    sheet.classList.remove('is-dragging');
+    sheet.style.removeProperty('--drag-y');
+  });
+  // Keyboard users reach the grab button with Tab; Enter or Space closes.
+  sheetGrab.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeSheet(); }
+  });
+  // Pointer taps are handled on pointerup; ignore the follow-up click.
+  sheetGrab.addEventListener('click', function (e) { e.preventDefault(); });
+
+  /* Theme */
+  function applyTheme(theme) {
+    state.theme = theme;
+    reader.setAttribute('data-reader', theme);
+    root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme-option]').forEach(function (o) {
+      o.setAttribute('aria-checked', String(o.dataset.themeOption === theme));
+    });
+    document.querySelectorAll('[data-set-reader]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.setReader === theme));
+    });
+  }
+  document.querySelectorAll('[data-theme-option]').forEach(function (o) {
+    o.addEventListener('click', function () {
+      if (o.dataset.themeOption === 'twilight') {
+        showSnackbar('Twilight has no reader colours in Figma yet.');
+        return;
+      }
+      applyTheme(o.dataset.themeOption);
+    });
+  });
+  document.querySelectorAll('[data-set-reader]').forEach(function (b) {
+    b.addEventListener('click', function () { applyTheme(b.dataset.setReader); });
+  });
+
+  /* Font */
+  var FONTS = {
+    original: "Georgia, 'Times New Roman', serif", // stand-in for the book's own font
+    serif: 'var(--font-reading)',
+    sans: 'var(--font-ui)'
+  };
+  function applyFont(font) {
+    state.font = font;
+    reader.style.setProperty('--reading-font', FONTS[font]);
+    document.querySelectorAll('[data-font]').forEach(function (s) {
+      s.setAttribute('aria-checked', String(s.dataset.font === font));
+    });
+    relayout();
+  }
+  document.querySelectorAll('[data-font]').forEach(function (s) {
+    s.addEventListener('click', function () { applyFont(s.dataset.font); });
+  });
+
+  /* Text size: line height keeps Reading/Body's 28/18 ratio, rounded. */
+  function applySize(size) {
+    state.size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+    reader.style.setProperty('--reading-size', state.size + 'px');
+    reader.style.setProperty('--reading-line', Math.round(state.size * 28 / 18) + 'px');
+    sizeValue.textContent = state.size;
+    sizeDown.disabled = state.size <= SIZE_MIN;
+    sizeUp.disabled = state.size >= SIZE_MAX;
+    relayout();
+  }
+  sizeDown.addEventListener('click', function () { applySize(state.size - 1); });
+  sizeUp.addEventListener('click', function () { applySize(state.size + 1); });
+
+  function relayout() {
+    measurePages();
+    renderPage(false);
+  }
+
+  /* Brightness */
+  function applyBrightness(value) {
+    state.brightness = Math.min(100, Math.max(0, value));
+    brightness.style.setProperty('--value', state.brightness + '%');
+    brightness.setAttribute('aria-valuenow', Math.round(state.brightness));
+    brightness.setAttribute('aria-valuetext', Math.round(state.brightness) + '%');
+    var level = state.autoBrightness ? BRIGHTNESS_DEFAULT : state.brightness;
+    var dim = level >= BRIGHTNESS_DEFAULT ? 0 : ((BRIGHTNESS_DEFAULT - level) / BRIGHTNESS_DEFAULT) * 0.6;
+    reader.style.setProperty('--dim', dim.toFixed(3));
+  }
+  var brightDrag = false;
+  function brightnessFromPointer(clientX) {
+    var r = brightness.getBoundingClientRect();
+    return Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * 100);
+  }
+  brightness.addEventListener('pointerdown', function (e) {
+    if (state.autoBrightness) return;
+    brightDrag = true;
+    capture(brightness, e.pointerId);
+    applyBrightness(brightnessFromPointer(e.clientX));
+  });
+  brightness.addEventListener('pointermove', function (e) {
+    if (brightDrag) applyBrightness(brightnessFromPointer(e.clientX));
+  });
+  brightness.addEventListener('pointerup', function () { brightDrag = false; });
+  brightness.addEventListener('pointercancel', function () { brightDrag = false; });
+  brightness.addEventListener('keydown', function (e) {
+    if (state.autoBrightness) return;
+    var step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    applyBrightness(state.brightness + step);
+  });
+  autoBrightness.addEventListener('click', function () {
+    state.autoBrightness = !state.autoBrightness;
+    autoBrightness.setAttribute('aria-pressed', String(state.autoBrightness));
+    brightness.setAttribute('aria-disabled', String(state.autoBrightness));
+    applyBrightness(state.brightness);
+  });
+
+  /* ---------- Keyboard ---------- */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.settingsOpen) { closeSheet(); return; }
+    if (state.settingsOpen) return;
+    if (e.target.closest && e.target.closest('[role="slider"]')) return;
+    if (e.key === 'ArrowRight') { turn(1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { turn(-1); e.preventDefault(); }
+  });
+
+  /* ---------- Reset ---------- */
+  function reset() {
+    if (state.settingsOpen) closeSheet();
+    state.bookmarked = {};
+    state.autoBrightness = false;
+    autoBrightness.setAttribute('aria-pressed', 'false');
+    brightness.setAttribute('aria-disabled', 'false');
+    applyTheme('light');
+    applyBrightness(BRIGHTNESS_DEFAULT);
+    state.font = 'serif';
+    reader.style.setProperty('--reading-font', FONTS.serif);
+    document.querySelectorAll('[data-font]').forEach(function (s) {
+      s.setAttribute('aria-checked', String(s.dataset.font === 'serif'));
+    });
+    state.pageNumber = START_PAGE;
+    stopCarousel();
+    carousel.style.removeProperty('translate');
+    applySize(SIZE_DEFAULT);
+    setChromeHidden(false);
+    snackbar.classList.remove('is-visible');
+  }
+  document.getElementById('reset').addEventListener('click', reset);
+
+  // Wait for the web fonts so the page count is measured with the right metrics.
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(reset);
+  reset();
+})();
+</script>
+</body>
+</html>

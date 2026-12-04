@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remove a book · Outcomes · Reado previews</title>
+<!-- Preview only: the app bundles its fonts and makes no network calls. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap">
+<link rel="stylesheet" href="../_shared/tokens.css">
+<link rel="stylesheet" href="../_shared/base.css">
+</head>
+<body>
+
+<!-- Hugeicons stroke-rounded (1.5 px), the glyphs on the Figma Icons page 106:2 -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-arrow-left01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-delete02" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19.5 5.5L18.8803 15.5251C18.7219 18.0864 18.6428 19.3671 18.0008 20.2879C17.6833 20.7431 17.2747 21.1273 16.8007 21.416C15.8421 22 14.559 22 11.9927 22C9.42312 22 8.1383 22 7.17905 21.4149C6.7048 21.1257 6.296 20.7408 5.97868 20.2848C5.33688 19.3626 5.25945 18.0801 5.10461 15.5152L4.5 5.5" stroke-linecap="round"/><path d="M3 5.5H21M16.0557 5.5L15.3731 4.09173C14.9196 3.15626 14.6928 2.68852 14.3017 2.39681C14.215 2.3321 14.1231 2.27454 14.027 2.2247C13.5939 2 13.0741 2 12.0345 2C10.9688 2 10.436 2 9.99568 2.23412C9.8981 2.28601 9.80498 2.3459 9.71729 2.41317C9.32164 2.7167 9.10063 3.20155 8.65861 4.17126L8.05292 5.5" stroke-linecap="round"/><path d="M9.5 16.5L9.5 10.5" stroke-linecap="round"/><path d="M14.5 16.5L14.5 10.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-pencil-edit02" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.4249 4.60509L17.4149 3.6151C18.2351 2.79497 19.5648 2.79497 20.3849 3.6151C21.205 4.43524 21.205 5.76493 20.3849 6.58507L19.3949 7.57506M16.4249 4.60509L9.76558 11.2644C9.25807 11.772 8.89804 12.4078 8.72397 13.1041L8 16L10.8959 15.276C11.5922 15.102 12.228 14.7419 12.7356 14.2344L19.3949 7.57506M16.4249 4.60509L19.3949 7.57506" stroke-linejoin="round"/><path d="M18.9999 13.5C18.9999 16.7875 18.9999 18.4312 18.092 19.5376C17.9258 19.7401 17.7401 19.9258 17.5375 20.092C16.4312 21 14.7874 21 11.4999 21H11C7.22876 21 5.34316 21 4.17159 19.8284C3.00003 18.6569 3 16.7712 3 13V12.5C3 9.21252 3 7.56879 3.90794 6.46244C4.07417 6.2599 4.2599 6.07417 4.46244 5.90794C5.56879 5 7.21252 5 10.5 5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-image01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7.5" cy="7.5" r="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424"/></symbol>
+  <symbol id="i-more-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.00449 12.5V12M18.0045 12.5V12M12.0045 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5ZM19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5ZM13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></symbol>
+  <symbol id="i-plus-sign" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4V20M20 12H4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book02" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 7H8.5M12.499 11H8.49902"/><path d="M20 22H6C4.89543 22 4 21.1046 4 20M4 20C4 18.8954 4.89543 18 6 18H20V6C20 4.11438 20 3.17157 19.4142 2.58579C18.8284 2 17.8856 2 16 2H10C7.17157 2 5.75736 2 4.87868 2.87868C4 3.75736 4 5.17157 4 8V20Z"/><path d="M19.5 18C19.5 18 18.5 18.7628 18.5 20C18.5 21.2372 19.5 22 19.5 22"/></symbol>
+  <symbol id="i-left-to-right-list-bullet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 5.5L20 5.5" stroke-linecap="round"/><path d="M8 12.5L20 12.5" stroke-linecap="round"/><path d="M8 19.5L20 19.5" stroke-linecap="round"/><path d="M4.375 5.5H4.25M4.5 5.5C4.5 5.63807 4.38807 5.75 4.25 5.75C4.11193 5.75 4 5.63807 4 5.5C4 5.36193 4.11193 5.25 4.25 5.25C4.38807 5.25 4.5 5.36193 4.5 5.5Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.375 12.5H4.25M4.5 12.5C4.5 12.6381 4.38807 12.75 4.25 12.75C4.11193 12.75 4 12.6381 4 12.5C4 12.3619 4.11193 12.25 4.25 12.25C4.38807 12.25 4.5 12.3619 4.5 12.5Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.375 19.5H4.25M4.5 19.5C4.5 19.6381 4.38807 19.75 4.25 19.75C4.11193 19.75 4 19.6381 4 19.5C4 19.3619 4.11193 19.25 4.25 19.25C4.38807 19.25 4.5 19.3619 4.5 19.5Z" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book-open01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.33333 3.00001C7.79379 2.99657 10.1685 3.88709 12 5.5V21C10.1685 19.3871 7.79379 18.4966 5.33333 18.5C3.77132 18.5 2.99032 18.5 2.64526 18.2792C2.4381 18.1466 2.35346 18.0619 2.22086 17.8547C2 17.5097 2 16.8941 2 15.6629V6.40322C2 4.97543 2 4.26154 2.54874 3.68286C3.09748 3.10418 3.65923 3.07432 4.78272 3.0146C4.965 3.00491 5.14858 3.00001 5.33333 3.00001Z"/><path d="M18.6667 3.00001C16.2062 2.99657 13.8315 3.88709 12 5.5V21C13.8315 19.3871 16.2062 18.4966 18.6667 18.5C20.2287 18.5 21.0097 18.5 21.3547 18.2792C21.5619 18.1466 21.6465 18.0619 21.7791 17.8547C22 17.5097 22 16.8941 22 15.6629V6.40322C22 4.97543 22 4.26154 21.4513 3.68286C20.9025 3.10418 20.3408 3.07432 19.2173 3.0146C19.035 3.00491 18.8514 3.00001 18.6667 3.00001Z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7C2 5.59987 2 4.8998 2.27248 4.36502C2.51217 3.89462 2.89462 3.51217 3.36502 3.27248C3.8998 3 4.59987 3 6 3C7.40013 3 8.1002 3 8.63498 3.27248C9.10538 3.51217 9.48783 3.89462 9.72752 4.36502C10 4.8998 10 5.59987 10 7V17C10 18.4001 10 19.1002 9.72752 19.635C9.48783 20.1054 9.10538 20.4878 8.63498 20.7275C8.1002 21 7.40013 21 6 21C4.59987 21 3.8998 21 3.36502 20.7275C2.89462 20.4878 2.51217 20.1054 2.27248 19.635C2 19.1002 2 18.4001 2 17V7Z"/><path d="M6.125 17H6M6.25 17C6.25 17.1381 6.13807 17.25 6 17.25C5.86193 17.25 5.75 17.1381 5.75 17C5.75 16.8619 5.86193 16.75 6 16.75C6.13807 16.75 6.25 16.8619 6.25 17Z"/><path d="M17.9062 16.6934H17.7812M18.0312 16.6934C18.0312 16.8314 17.9193 16.9434 17.7812 16.9434C17.6432 16.9434 17.5312 16.8314 17.5312 16.6934C17.5312 16.5553 17.6432 16.4434 17.7812 16.4434C17.9193 16.4434 18.0312 16.5553 18.0312 16.6934Z"/><path d="M2 7H10"/><path d="M11.4486 8.26843C11.0937 6.93838 10.9163 6.27336 11.0385 5.69599C11.146 5.18812 11.4108 4.72747 11.7951 4.38005C12.2319 3.98508 12.8942 3.80689 14.2187 3.4505C15.5432 3.09412 16.2055 2.91593 16.7804 3.03865C17.2862 3.1466 17.7449 3.41256 18.0909 3.79841C18.4842 4.23706 18.6617 4.90209 19.0166 6.23213L21.5514 15.7316C21.9063 17.0616 22.0837 17.7266 21.9615 18.304C21.854 18.8119 21.5892 19.2725 21.2049 19.62C20.7681 20.0149 20.1058 20.1931 18.7813 20.5495C17.4568 20.9059 16.7945 21.0841 16.2196 20.9614C15.7138 20.8534 15.2551 20.5874 14.9091 20.2016C14.5158 19.7629 14.3383 19.0979 13.9834 17.7679L11.4486 8.26843Z"/><path d="M12 8.00019L18.5001 6"/></symbol>
+  <symbol id="i-bookmark02" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z"/></symbol>
+  <symbol id="i-settings01" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21.3175 7.14139L20.8239 6.28479C20.4506 5.63696 20.264 5.31305 19.9464 5.18388C19.6288 5.05472 19.2696 5.15664 18.5513 5.36048L17.3311 5.70418C16.8725 5.80994 16.3913 5.74994 15.9726 5.53479L15.6357 5.34042C15.2766 5.11043 15.0004 4.77133 14.8475 4.37274L14.5136 3.37536C14.294 2.71534 14.1842 2.38533 13.9228 2.19657C13.6615 2.00781 13.3143 2.00781 12.6199 2.00781H11.5051C10.8108 2.00781 10.4636 2.00781 10.2022 2.19657C9.94085 2.38533 9.83106 2.71534 9.61149 3.37536L9.27753 4.37274C9.12465 4.77133 8.84845 5.11043 8.48937 5.34042L8.15249 5.53479C7.73374 5.74994 7.25259 5.80994 6.79398 5.70418L5.57375 5.36048C4.85541 5.15664 4.49625 5.05472 4.17867 5.18388C3.86109 5.31305 3.67445 5.63696 3.30115 6.28479L2.80757 7.14139C2.45766 7.74864 2.2827 8.05227 2.31666 8.37549C2.35061 8.69871 2.58483 8.95918 3.05326 9.48012L4.0843 10.6328C4.3363 10.9518 4.51521 11.5078 4.51521 12.0077C4.51521 12.5078 4.33636 13.0636 4.08433 13.3827L3.05326 14.5354C2.58483 15.0564 2.35062 15.3168 2.31666 15.6401C2.2827 15.9633 2.45766 16.2669 2.80757 16.8741L3.30114 17.7307C3.67443 18.3785 3.86109 18.7025 4.17867 18.8316C4.49625 18.9608 4.85542 18.8589 5.57377 18.655L6.79394 18.3113C7.25263 18.2055 7.73387 18.2656 8.15267 18.4808L8.4895 18.6752C8.84851 18.9052 9.12464 19.2442 9.2775 19.6428L9.61149 20.6403C9.83106 21.3003 9.94085 21.6303 10.2022 21.8191C10.4636 22.0078 10.8108 22.0078 11.5051 22.0078H12.6199C13.3143 22.0078 13.6615 22.0078 13.9228 21.8191C14.1842 21.6303 14.294 21.3003 14.5136 20.6403L14.8476 19.6428C15.0004 19.2442 15.2765 18.9052 15.6356 18.6752L15.9724 18.4808C16.3912 18.2656 16.8724 18.2055 17.3311 18.3113L18.5513 18.655C19.2696 18.8589 19.6288 18.9608 19.9464 18.8316C20.264 18.7025 20.4506 18.3785 20.8239 17.7307L21.3175 16.8741C21.6674 16.2669 21.8423 15.9633 21.8084 15.6401C21.7744 15.3168 21.5402 15.0564 21.0718 14.5354L20.0407 13.3827C19.7887 13.0636 19.6098 12.5078 19.6098 12.0077C19.6098 11.5078 19.7888 10.9518 20.0407 10.6328L21.0718 9.48012C21.5402 8.95918 21.7744 8.69871 21.8084 8.37549C21.8423 8.05227 21.6674 7.74864 21.3175 7.14139Z" stroke-linecap="round"/><path d="M15.5195 12C15.5195 13.933 13.9525 15.5 12.0195 15.5C10.0865 15.5 8.51953 13.933 8.51953 12C8.51953 10.067 10.0865 8.5 12.0195 8.5C13.9525 8.5 15.5195 10.067 15.5195 12Z"/></symbol>
+</svg>
+
+<header class="preview-bar">
+  <div class="preview-bar__text">
+    <p class="preview-bar__crumb t-caption"><a href="../index.html">Reado previews</a> · Remove a book</p>
+    <h1 class="t-heading">Outcomes</h1>
+    <p class="t-caption muted">States S, S2, S4, E1, D-M and E2 (on Details and on a collection list), with a long-title edge case. Source: docs/ux/remove-book.md §5, §6 rows 16–28; component map S–E2, G1, G6.</p>
+  </div>
+  <div class="theme-toggle" role="group" aria-label="Colour mode">
+    <button type="button" class="t-label" data-set-theme="light" aria-pressed="true">Light</button>
+    <button type="button" class="t-label" data-set-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<main class="states">
+
+  <!-- ================= S from the menu ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label"><span class="state__id t-label">S</span>Removed, from the book menu</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <div class="scroll">
+          <div class="scroll__inner" style="--scroll: 300px">
+            <header class="home-header">
+              <div class="home-header__brand"><span class="app-logo" aria-hidden="true"></span><span class="wordmark">Reado</span></div>
+              <div class="home-header__actions">
+                <button class="icon-btn" type="button" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-search01"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="Import books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+              </div>
+            </header>
+            <div class="section-header"><h2 class="section-header__title t-label">Reading now</h2></div>
+            <div class="shelf">
+              <button class="cover-tile" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="17.31 12.54"/></svg>58%</span></button>
+              <button class="cover-tile" type="button" aria-label="Anna Karenina, EPUB, Leo Tolstoy, 12% read" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title" aria-hidden="true">Anna Kare&shy;nina</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="3.58 26.27"/></svg>12%</span></button>
+            </div>
+            <div class="section-header"><h2 class="section-header__title t-label">All Books</h2><button class="icon-btn" type="button" aria-label="Change layout"><svg class="icon" aria-hidden="true"><use href="#i-left-to-right-list-bullet"/></svg></button></div>
+            <div class="book-grid">
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>58% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Middlemarch"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Anna Karenina, EPUB, Leo Tolstoy, 12% read" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title" aria-hidden="true">Anna Kare&shy;nina</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>12% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Anna Karenina"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Moby-Dick, EPUB, Herman Melville, Not started" style="--cover-bg:#1F3B5C; --cover-ink:#ECE5D5"><span class="cover-title" aria-hidden="true">Moby-Dick</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Moby-Dick"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Jane Eyre, EPUB, Charlotte Brontë, Not started" style="--cover-bg:#D8C7A6; --cover-ink:#2A2016"><span class="cover-title" aria-hidden="true">Jane Eyre</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Jane Eyre"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Frankenstein, EPUB, Mary Shelley, Not started" style="--cover-bg:#3E4A3B; --cover-ink:#E7ECE2"><span class="cover-title" aria-hidden="true">Franken&shy;stein</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Frankenstein"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Pride and Prejudice, EPUB, Jane Austen, Not started" style="--cover-bg:#4A5D8C; --cover-ink:#EEF1F8"><span class="cover-title" aria-hidden="true">Pride and Preju&shy;dice</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Pride and Prejudice"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="status"><p class="snackbar__message t-body">Removed “Crime and Punishment”.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Same scroll position as M1. The grid closes the gap and Crime and Punishment has left the Reading now shelf. Snackbar copy row 16, no action (removal cannot be undone), space/16 above the Tab bar. Focus moves to the neighbouring book, Middlemarch.</p>
+  </figure>
+
+  <!-- ================= S from Details ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label"><span class="state__id t-label">S</span>Removed, from Book details</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <div class="scroll">
+          <div class="scroll__inner">
+            <header class="home-header">
+              <div class="home-header__brand"><span class="app-logo" aria-hidden="true"></span><span class="wordmark">Reado</span></div>
+              <div class="home-header__actions">
+                <button class="icon-btn" type="button" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-search01"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="Import books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+              </div>
+            </header>
+            <div class="section-header"><h2 class="section-header__title t-label">Reading now</h2></div>
+            <div class="shelf">
+              <button class="cover-tile" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="17.31 12.54"/></svg>58%</span></button>
+              <button class="cover-tile" type="button" aria-label="Anna Karenina, EPUB, Leo Tolstoy, 12% read" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title" aria-hidden="true">Anna Kare&shy;nina</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="3.58 26.27"/></svg>12%</span></button>
+            </div>
+            <div class="section-header"><h2 class="section-header__title t-label">All Books</h2><button class="icon-btn" type="button" aria-label="Change layout"><svg class="icon" aria-hidden="true"><use href="#i-left-to-right-list-bullet"/></svg></button></div>
+            <div class="book-grid">
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>58% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Middlemarch"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Anna Karenina, EPUB, Leo Tolstoy, 12% read" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title" aria-hidden="true">Anna Kare&shy;nina</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>12% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Anna Karenina"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="status"><p class="snackbar__message t-body">Removed “Crime and Punishment”.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Details has closed and the Library tab shows (user decision), here at the top. Same snackbar as from the menu; it belongs to the app-wide messenger, so it survives Details closing.</p>
+  </figure>
+
+  <!-- ================= S2 Library empty ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label"><span class="state__id t-label">S2</span>Removed the last book</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="home-header">
+          <div class="home-header__brand"><span class="app-logo" aria-hidden="true"></span><span class="wordmark">Reado</span></div>
+        </header>
+        <div class="empty-area">
+          <div class="empty-state">
+            <div class="empty-state__circle" aria-hidden="true"><svg class="icon icon--38"><use href="#i-book-open01"/></svg></div>
+            <div class="empty-state__spacer" aria-hidden="true"></div>
+            <h1 class="t-heading">Your library is empty</h1>
+            <p class="empty-state__message t-body">Import EPUB or PDF files from your device. They are copied into the app and work offline.</p>
+            <div class="empty-state__action"><button class="btn btn--primary t-button" type="button"><svg class="icon icon--20" aria-hidden="true"><use href="#i-plus-sign"/></svg>Import books</button></div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="status"><p class="snackbar__message t-body">Removed “Crime and Punishment”.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Library — Empty (141:175) with the Home header’s actions off. Empty state copy row 23; one Primary action. The drawn “Restore a backup” link is left out: it is not in the UX copy for S2.</p>
+  </figure>
+
+  <!-- ================= S4 Collection empty ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label"><span class="state__id t-label">S4</span>Removed the last book in a collection</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <h1 class="app-bar__title t-heading-sm">To reread</h1>
+          <div class="app-bar__actions">
+            <button class="icon-btn" type="button" aria-label="Add books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+            <button class="icon-btn" type="button" aria-label="More for To reread"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+          </div>
+        </header>
+        <div class="empty-area">
+          <div class="empty-state">
+            <div class="empty-state__circle" aria-hidden="true"><svg class="icon icon--38"><use href="#i-book02"/></svg></div>
+            <div class="empty-state__spacer" aria-hidden="true"></div>
+            <h2 class="t-heading">No books in this collection</h2>
+            <p class="empty-state__message t-body">Add books from your library.</p>
+            <div class="empty-state__action"><button class="btn btn--primary t-button" type="button"><svg class="icon icon--20" aria-hidden="true"><use href="#i-plus-sign"/></svg>Add books</button></div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="status"><p class="snackbar__message t-body">Removed “Crime and Punishment”.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">G6 collection screen (App bar with the collection name, Add books and “More for To reread” per UX §3.1, Collections tab active) holding the Empty state’s own defaults: Book02 icon, copy row 25, “Add books”. Removed from the library via the collection’s book menu.</p>
+  </figure>
+
+  <!-- ================= E1 on Details ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="e1-details"><span class="state__id t-label">E1</span>Could not remove, on Book details</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <div class="app-bar__actions"><button class="icon-btn" type="button" aria-label="Edit details"><svg class="icon" aria-hidden="true"><use href="#i-pencil-edit02"/></svg></button></div>
+        </header>
+        <div class="scroll">
+          <div class="scroll__inner details-scroll">
+            <section class="hero" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A">
+              <div class="hero__wash" aria-hidden="true"></div>
+              <div class="hero__cover" aria-hidden="true"><span class="cover-title">Crime and Punish&shy;ment</span><span class="spine"></span></div>
+              <hgroup class="hero__heading"><h1 class="t-heading">Crime and Punishment</h1><p class="t-body muted">Fyodor Dostoevsky</p></hgroup>
+              <button class="text-btn text-btn--accent t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-image01"/></svg>Change cover</button>
+            </section>
+            <section class="details-section"><dl class="description t-caption"><dt>Description</dt><dd>A former student in St Petersburg commits a crime and spends the rest of the novel living with what he has done.</dd></dl></section>
+            <section class="details-section details-section--facts">
+              <dl class="t-caption">
+                <div class="detail-row"><dt>Format</dt><dd>EPUB · 1.8 MB</dd></div>
+                <div class="detail-row"><dt>Added</dt><dd>7 Nov 2026</dd></div>
+                <div class="detail-row"><dt>Last opened</dt><dd>Today</dd></div>
+              </dl>
+              <div class="details-remove"><button class="text-btn text-btn--danger t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-delete02"/></svg>Remove from library</button></div>
+            </section>
+          </div>
+        </div>
+        <div class="bottom-bar"><button class="btn btn--primary btn--block t-button" type="button">Continue reading</button></div>
+        <div class="snackbar snackbar--above-bar" role="alert"><p class="snackbar__message t-body">The book could not be removed. Nothing was changed. Try again.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Details stays open and unchanged. Snackbar copy row 17, no action, space/16 above the Bottom bar. “Try again” is advice, not a button: the person uses Remove from library again.</p>
+  </figure>
+
+  <!-- ================= E1 on the Library ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label"><span class="state__id t-label">E1</span>Could not remove, on the Library</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <div class="scroll">
+          <div class="scroll__inner" style="--scroll: 300px">
+            <header class="home-header">
+              <div class="home-header__brand"><span class="app-logo" aria-hidden="true"></span><span class="wordmark">Reado</span></div>
+              <div class="home-header__actions">
+                <button class="icon-btn" type="button" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-search01"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="Import books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+              </div>
+            </header>
+            <div class="section-header"><h2 class="section-header__title t-label">Reading now</h2></div>
+            <div class="shelf">
+              <button class="cover-tile" type="button" aria-label="Crime and Punishment, EPUB, Fyodor Dostoevsky, 34% read" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A"><span class="cover-title" aria-hidden="true">Crime and Punish&shy;ment</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="10.15 29.85"/></svg>34%</span></button>
+              <button class="cover-tile" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="17.31 12.54"/></svg>58%</span></button>
+            </div>
+            <div class="section-header"><h2 class="section-header__title t-label">All Books</h2><button class="icon-btn" type="button" aria-label="Change layout"><svg class="icon" aria-hidden="true"><use href="#i-left-to-right-list-bullet"/></svg></button></div>
+            <div class="book-grid">
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Crime and Punishment, EPUB, Fyodor Dostoevsky, 34% read" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A"><span class="cover-title" aria-hidden="true">Crime and Punish&shy;ment</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>34% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Crime and Punishment"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>58% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Middlemarch"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Anna Karenina, EPUB, Leo Tolstoy, 12% read" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title" aria-hidden="true">Anna Kare&shy;nina</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>12% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Anna Karenina"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Moby-Dick, EPUB, Herman Melville, Not started" style="--cover-bg:#1F3B5C; --cover-ink:#ECE5D5"><span class="cover-title" aria-hidden="true">Moby-Dick</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Moby-Dick"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Jane Eyre, EPUB, Charlotte Brontë, Not started" style="--cover-bg:#D8C7A6; --cover-ink:#2A2016"><span class="cover-title" aria-hidden="true">Jane Eyre</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Jane Eyre"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Frankenstein, EPUB, Mary Shelley, Not started" style="--cover-bg:#3E4A3B; --cover-ink:#E7ECE2"><span class="cover-title" aria-hidden="true">Franken&shy;stein</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>Not started</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Frankenstein"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="alert"><p class="snackbar__message t-body">The book could not be removed. Nothing was changed. Try again.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">The Library is exactly as it was before the menu opened: same scroll position, the book still on the shelf and in the grid. Snackbar above the Tab bar.</p>
+  </figure>
+
+  <!-- ================= D-M EPUB ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="dm-epub"><span class="state__id t-label">D-M</span>Book details, file missing (EPUB), scrolled to the end</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <div class="app-bar__actions"><button class="icon-btn" type="button" aria-label="Edit details"><svg class="icon" aria-hidden="true"><use href="#i-pencil-edit02"/></svg></button></div>
+        </header>
+        <div class="scroll scroll--at-end">
+          <div class="scroll__inner details-scroll--no-bar">
+            <section class="hero" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A">
+              <div class="hero__wash" aria-hidden="true"></div>
+              <div class="hero__cover" aria-hidden="true"><span class="cover-title">Crime and Punish&shy;ment</span><span class="spine"></span></div>
+              <hgroup class="hero__heading"><h1 class="t-heading">Crime and Punishment</h1><p class="t-body muted">Fyodor Dostoevsky</p><p class="hero__chip"><span class="chip chip--danger t-caption-small">File missing</span></p></hgroup>
+              <p class="hero__explain t-caption">It can’t be opened until you import the same file again. Its reading progress, bookmarks, highlights, notes and quotes are kept.</p>
+              <button class="text-btn text-btn--accent t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-image01"/></svg>Change cover</button>
+            </section>
+            <section class="details-section"><dl class="description t-caption"><dt>Description</dt><dd>A former student in St Petersburg commits a crime and spends the rest of the novel living with what he has done.</dd></dl></section>
+            <section class="details-section details-section--facts">
+              <dl class="t-caption">
+                <div class="detail-row"><dt>Format</dt><dd>EPUB · 1.8 MB</dd></div>
+                <div class="detail-row"><dt>Added</dt><dd>7 Nov 2026</dd></div>
+                <div class="detail-row"><dt>Last opened</dt><dd>2 Dec 2026</dd></div>
+              </dl>
+              <div class="details-remove"><button class="text-btn text-btn--danger t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-delete02"/></svg>Remove from library</button></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="state__note t-caption">G1: Status chip Tone=Danger “File missing” (P1) under the author, then the explanation line (copy rows 26, 27). No Bottom bar and no other main action (Q4). The extra lines make the list taller than the screen, so it is shown scrolled to the end: Remove from library then sits space/24 above the safe area (the list’s bottom padding is safe area + 24).</p>
+  </figure>
+
+  <!-- ================= D-M PDF ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="dm-pdf"><span class="state__id t-label">D-M</span>Book details, file missing (PDF)</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <div class="app-bar__actions"><button class="icon-btn" type="button" aria-label="Edit details"><svg class="icon" aria-hidden="true"><use href="#i-pencil-edit02"/></svg></button></div>
+        </header>
+        <div class="scroll">
+          <div class="scroll__inner details-scroll--no-bar">
+            <section class="hero" style="--cover-bg:#5B4B8A; --cover-ink:#EFEAF8">
+              <div class="hero__wash" aria-hidden="true"></div>
+              <div class="hero__cover" aria-hidden="true"><span class="cover-title">Medita&shy;tions</span><span class="spine"></span></div>
+              <hgroup class="hero__heading"><h1 class="t-heading">Meditations</h1><p class="t-body muted">Marcus Aurelius</p><p class="hero__chip"><span class="chip chip--danger t-caption-small">File missing</span></p></hgroup>
+              <p class="hero__explain t-caption">It can’t be opened until you import the same file again. Its reading progress, bookmarks and quotes are kept.</p>
+              <button class="text-btn text-btn--accent t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-image01"/></svg>Change cover</button>
+            </section>
+            <section class="details-section"><dl class="description t-caption"><dt>Description</dt><dd>Private notes on duty, loss and self-command, written by a Roman emperor for no reader but himself.</dd></dl></section>
+            <section class="details-section details-section--facts">
+              <dl class="t-caption">
+                <div class="detail-row"><dt>Format</dt><dd>PDF · 2.4 MB</dd></div>
+                <div class="detail-row"><dt>Added</dt><dd>12 Nov 2026</dd></div>
+                <div class="detail-row"><dt>Last opened</dt><dd>Yesterday</dd></div>
+              </dl>
+              <div class="details-remove"><button class="text-btn text-btn--danger t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-delete02"/></svg>Remove from library</button></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Copy row 28: the PDF explanation never mentions highlights or notes.</p>
+  </figure>
+
+  <!-- ================= E2 ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="e2"><span class="state__id t-label">E2</span>Could not remove, file now missing</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <div class="app-bar__actions"><button class="icon-btn" type="button" aria-label="Edit details"><svg class="icon" aria-hidden="true"><use href="#i-pencil-edit02"/></svg></button></div>
+        </header>
+        <div class="scroll scroll--at-end">
+          <div class="scroll__inner details-scroll--snackbar">
+            <section class="hero" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A">
+              <div class="hero__wash" aria-hidden="true"></div>
+              <div class="hero__cover" aria-hidden="true"><span class="cover-title">Crime and Punish&shy;ment</span><span class="spine"></span></div>
+              <hgroup class="hero__heading"><h1 class="t-heading">Crime and Punishment</h1><p class="t-body muted">Fyodor Dostoevsky</p><p class="hero__chip"><span class="chip chip--danger t-caption-small">File missing</span></p></hgroup>
+              <p class="hero__explain t-caption">It can’t be opened until you import the same file again. Its reading progress, bookmarks, highlights, notes and quotes are kept.</p>
+              <button class="text-btn text-btn--accent t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-image01"/></svg>Change cover</button>
+            </section>
+            <section class="details-section"><dl class="description t-caption"><dt>Description</dt><dd>A former student in St Petersburg commits a crime and spends the rest of the novel living with what he has done.</dd></dl></section>
+            <section class="details-section details-section--facts">
+              <dl class="t-caption">
+                <div class="detail-row"><dt>Format</dt><dd>EPUB · 1.8 MB</dd></div>
+                <div class="detail-row"><dt>Added</dt><dd>7 Nov 2026</dd></div>
+                <div class="detail-row"><dt>Last opened</dt><dd>Today</dd></div>
+              </dl>
+              <div class="details-remove"><button class="text-btn text-btn--danger t-label" type="button"><svg class="icon icon--18" aria-hidden="true"><use href="#i-delete02"/></svg>Remove from library</button></div>
+            </section>
+          </div>
+        </div>
+        <div class="snackbar snackbar--above-safe-area" role="alert"><p class="snackbar__message t-body">The book could not be removed, and its file is now missing. Remove it again to finish.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">Details switches to D-M (the Bottom bar is gone), so the snackbar sits space/16 above the safe area. Copy row 18 fits the normal 2-line limit in Geist. Shown scrolled to the end so Remove from library, the control the message refers to, sits clear above the snackbar. That needs extra bottom room in the list while the snackbar shows (proposal: safe area + 16 + snackbar + 16).</p>
+  </figure>
+
+  <!-- ================= E2 on a collection (list view, P1 chip) ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="e2-list"><span class="state__id t-label">E2</span>Could not remove, on a collection (list view)</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <header class="app-bar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left01"/></svg></button>
+          <h1 class="app-bar__title t-heading-sm">Russian classics</h1>
+          <div class="app-bar__actions">
+            <button class="icon-btn" type="button" aria-label="Add books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+            <button class="icon-btn" type="button" aria-label="More for Russian classics"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+          </div>
+        </header>
+        <div class="scroll">
+          <ul>
+            <li class="list-item">
+              <div class="mini-cover" aria-hidden="true" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A"><span class="cover-title">Crime and Punish&shy;ment</span><span class="spine"></span></div>
+              <div class="list-item__text">
+                <p class="t-body-strong">Crime and Punishment</p>
+                <p class="t-caption muted">EPUB · Fyodor Dostoevsky</p>
+                <div class="list-item__status"><span class="chip chip--danger t-caption-small">File missing</span></div>
+              </div>
+              <button class="icon-btn icon-btn--muted" type="button" aria-label="More actions for Crime and Punishment"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+            </li>
+            <li class="list-item">
+              <div class="mini-cover" aria-hidden="true" style="--cover-bg:#6E2A45; --cover-ink:#F6E8EE"><span class="cover-title">Anna Kare&shy;nina</span><span class="spine"></span></div>
+              <div class="list-item__text">
+                <p class="t-body-strong">Anna Karenina</p>
+                <p class="t-caption muted">EPUB · Leo Tolstoy</p>
+                <div class="list-item__status"><span class="chip chip--accent t-caption-small">Reading · 12%</span></div>
+              </div>
+              <button class="icon-btn icon-btn--muted" type="button" aria-label="More actions for Anna Karenina"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+            </li>
+            <li class="list-item">
+              <div class="mini-cover" aria-hidden="true" style="--cover-bg:#8C2F1F; --cover-ink:#F7E7DF"><span class="cover-title">The Broth&shy;ers Kara&shy;mazov</span><span class="spine"></span></div>
+              <div class="list-item__text">
+                <p class="t-body-strong">The Brothers Karamazov</p>
+                <p class="t-caption muted">EPUB · Fyodor Dostoevsky</p>
+              </div>
+              <button class="icon-btn icon-btn--muted" type="button" aria-label="More actions for The Brothers Karamazov"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+            </li>
+            <li class="list-item">
+              <div class="mini-cover" aria-hidden="true" style="--cover-bg:#24323F; --cover-ink:#E9E1CF"><span class="cover-title">War and Peace</span><span class="spine"></span></div>
+              <div class="list-item__text">
+                <p class="t-body-strong">War and Peace</p>
+                <p class="t-caption muted">PDF · Leo Tolstoy</p>
+              </div>
+              <button class="icon-btn icon-btn--muted" type="button" aria-label="More actions for War and Peace"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button>
+            </li>
+          </ul>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="alert"><p class="snackbar__message t-body">The book could not be removed, and its file is now missing. Remove it again to finish.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">In list view the book’s status slot holds Status chip Tone=Danger “File missing” (P1), the same words as the grid tile and Details. The book stays in place; the menu is still on its row.</p>
+  </figure>
+
+  <!-- ================= Edge: long title snackbar ================= -->
+  <figure class="state">
+    <figcaption class="state__label t-label" id="long-title"><span class="state__id t-label">Edge</span>Long title in the snackbar</figcaption>
+    <div class="phone">
+      <div class="screen">
+        <div class="status-bar" aria-hidden="true"><span class="status-bar__time">9:41</span><span class="status-bar__camera"></span><span class="status-bar__indicators"><span class="status-bar__signal"><i></i><i></i><i></i><i></i></span><span class="status-bar__battery"><i></i></span></span></div>
+        <div class="scroll">
+          <div class="scroll__inner">
+            <header class="home-header">
+              <div class="home-header__brand"><span class="app-logo" aria-hidden="true"></span><span class="wordmark">Reado</span></div>
+              <div class="home-header__actions">
+                <button class="icon-btn" type="button" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-search01"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="Import books"><svg class="icon" aria-hidden="true"><use href="#i-plus-sign"/></svg></button>
+              </div>
+            </header>
+            <div class="section-header"><h2 class="section-header__title t-label">Reading now</h2></div>
+            <div class="shelf">
+              <button class="cover-tile" type="button" aria-label="Crime and Punishment, EPUB, Fyodor Dostoevsky, 34% read" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A"><span class="cover-title" aria-hidden="true">Crime and Punish&shy;ment</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="10.15 29.85"/></svg>34%</span></button>
+              <button class="cover-tile" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="progress-pill t-caption-small" aria-hidden="true"><svg class="progress-ring" viewBox="0 0 12 12"><circle class="progress-ring__track" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5"/><circle class="progress-ring__arc" cx="6" cy="6" r="4.75" fill="none" stroke-width="1.5" stroke-dasharray="17.31 12.54"/></svg>58%</span></button>
+            </div>
+            <div class="section-header"><h2 class="section-header__title t-label">All Books</h2><button class="icon-btn" type="button" aria-label="Change layout"><svg class="icon" aria-hidden="true"><use href="#i-left-to-right-list-bullet"/></svg></button></div>
+            <div class="book-grid">
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Crime and Punishment, EPUB, Fyodor Dostoevsky, 34% read" style="--cover-bg:#E2382A; --cover-ink:#1A0E0A"><span class="cover-title" aria-hidden="true">Crime and Punish&shy;ment</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>34% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Crime and Punishment"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+              <div class="tile">
+                <button class="tile__cover" type="button" aria-label="Middlemarch, EPUB, George Eliot, 58% read" style="--cover-bg:#2E5E4E; --cover-ink:#F3EEE3"><span class="cover-title" aria-hidden="true">Middle&shy;march</span><span class="spine" aria-hidden="true"></span></button>
+                <div class="tile__meta t-caption-small"><span>58% read</span><button class="icon-btn icon-btn--muted tile__more" type="button" aria-label="More actions for Middlemarch"><svg class="icon" aria-hidden="true"><use href="#i-more-horizontal"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <nav class="tab-bar" aria-label="Main">
+          <div class="tab-bar__tabs">
+            <button class="tab" type="button" aria-label="Library" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book-open01"/></svg></button>
+            <button class="tab" type="button" aria-label="Collections"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg></button>
+            <button class="tab" type="button" aria-label="Saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark02"/></svg></button>
+            <button class="tab" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings01"/></svg></button>
+          </div>
+        </nav>
+        <div class="snackbar snackbar--above-tabs" role="status"><p class="snackbar__message t-body">Removed “The Life and Strange Surprizing Adventures of Robinson Crusoe, of York, Mariner: Who lived Eight and Twenty Years, all alone in an un-inhabited Island on the Coast of America, near the Mouth of the Great River of Oroonoque”.</p></div>
+      </div>
+    </div>
+    <p class="state__note t-caption">A 222-character title: the snackbar stops at 2 lines and ends in “…”. Screen readers still announce the whole message.</p>
+  </figure>
+
+  <!-- ================= Not shown ================= -->
+  <section class="state not-shown">
+    <h2 class="state__label t-label"><span class="state__id t-label">—</span>Not shown on this page</h2>
+    <ul class="t-caption">
+      <li><strong>S3, no matching books.</strong> Needs the Library with search or filters on (component map G5). No Figma screen shows search open, and where sort and filter controls live in the redesign is not designed (owner: ux-designer). A preview would have to invent that layout.</li>
+      <li><strong>P, removing.</strong> No visual of its own: the dialog has closed and the screen looks as it did before it opened (UX §5 P, G2).</li>
+      <li><strong>Vocabulary after removal, “{title as saved} (removed)” (copy row 22).</strong> Figma has no Saved → Vocabulary screen: Saved is drawn only with its Bookmarks tab (159:628). The Word card (133:282) exists, but how the Vocabulary tab lists words and where the source line sits is not drawn, so a preview would invent it. Needs a Figma screen first (owner: user).</li>
+      <li><strong>X, cancelled.</strong> No visual of its own: the screen it came from, unchanged, with no snackbar.</li>
+    </ul>
+  </section>
+
+</main>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll('[data-set-theme]');
+    function apply(theme) {
+      root.setAttribute('data-theme', theme);
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.setTheme === theme)); });
+    }
+    buttons.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.setTheme); }); });
+    apply(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  })();
+</script>
+</body>
+</html>

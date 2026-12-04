@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reado previews</title>
+<!-- Preview only: the app bundles its fonts and makes no network calls. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap">
+<link rel="stylesheet" href="_shared/tokens.css">
+<link rel="stylesheet" href="_shared/base.css">
+</head>
+<body>
+
+<header class="preview-bar">
+  <div class="preview-bar__text">
+    <h1 class="t-heading">Reado previews</h1>
+    <p class="t-caption muted">HTML previews of UI designs, grouped by flow. To view them, serve this folder locally (for example, run <code>python3 -m http.server</code> in design/ui and open http://localhost:8000/). Each page has a Light / Dark switch.</p>
+  </div>
+  <div class="theme-toggle" role="group" aria-label="Colour mode">
+    <button type="button" class="t-label" data-set-theme="light" aria-pressed="true">Light</button>
+    <button type="button" class="t-label" data-set-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<main class="index">
+  <section class="index__group" aria-labelledby="g-remove-book">
+    <h2 class="t-heading-sm" id="g-remove-book">Remove a book</h2>
+    <ul class="index__list">
+      <li>
+        <a class="index__card" href="remove-book/book-menu.html">
+          <span class="t-body-strong">Book menu</span>
+          <span class="t-caption muted">M1 over the Library, M2 over a collection, long-title header.</span>
+        </a>
+      </li>
+      <li>
+        <a class="index__card" href="remove-book/confirm.html">
+          <span class="t-body-strong">Confirm removal</span>
+          <span class="t-caption muted">C1 EPUB and PDF, C2 file missing (EPUB and PDF), long title, text at 130% and 200%, Book details at 200%.</span>
+        </a>
+      </li>
+      <li>
+        <a class="index__card" href="remove-book/outcomes.html">
+          <span class="t-body-strong">Outcomes</span>
+          <span class="t-caption muted">S from the menu and from Details, S2 library empty, S4 collection empty, E1, D-M EPUB and PDF, E2 on Details and on a collection list, long-title snackbar.</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+  <section class="index__group" aria-labelledby="g-reader">
+    <h2 class="t-heading-sm" id="g-reader">Reader</h2>
+    <ul class="index__list">
+      <li>
+        <a class="index__card" href="reader/reader-prototype.html">
+          <span class="t-body-strong">Reader prototype</span>
+          <span class="t-caption muted">Interactive: tap to move between full-screen reading and the controls, where the page scales down whole into a card with the previous and next pages peeking at the sides. Swipe or tap the cards to turn pages, drag the page scrubber, add a bookmark, and open Reading settings (theme, font, text size, brightness). Light, Sepia and Dark.</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll('[data-set-theme]');
+    function apply(theme) {
+      root.setAttribute('data-theme', theme);
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.setTheme === theme)); });
+    }
+    buttons.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.setTheme); }); });
+    apply(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  })();
+</script>
+</body>
+</html>
