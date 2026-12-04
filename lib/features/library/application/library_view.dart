@@ -24,7 +24,7 @@ enum LibrarySort {
 /// launches; search and filters reset.
 final class LibraryViewState {
   const LibraryViewState({
-    this.layout = LibraryLayout.list,
+    this.layout = LibraryLayout.grid,
     this.sort = LibrarySort.recentlyAdded,
     this.search = '',
     this.format,
@@ -135,7 +135,7 @@ class LibraryViewController extends Notifier<LibraryViewState> {
     return LibraryViewState(
       layout:
           LibraryLayout.values.asNameMap()[prefs.getString(layoutKey)] ??
-          LibraryLayout.list,
+          LibraryLayout.grid,
       sort:
           LibrarySort.values.asNameMap()[prefs.getString(sortKey)] ??
           LibrarySort.recentlyAdded,

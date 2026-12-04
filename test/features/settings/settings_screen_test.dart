@@ -9,6 +9,10 @@ import 'package:thaal/domain/entities/app_preferences.dart';
 import 'package:thaal/features/settings/application/app_theme_controller.dart';
 import 'package:thaal/features/settings/presentation/settings_screen.dart';
 
+import '../../support/accessibility.dart';
+import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
+
 /// A store whose writes fail.
 class _FailingStore extends AppPreferencesStore {
   _FailingStore(super.prefs);
@@ -31,6 +35,7 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          appVersionProvider.overrideWith((ref) async => '1.2.3 (4)'),
           if (failWrites)
             appPreferencesStoreProvider.overrideWithValue(_FailingStore(prefs)),
         ],
@@ -54,6 +59,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.text('Appearance'), findsOneWidget);
+    await expectAccessible(tester);
     for (final label in ['System', 'Light', 'Dark']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -103,6 +109,48 @@ void main() {
     expect(
       appBrightnessFor(AppThemePreference.dark, Brightness.light),
       Brightness.dark,
+    );
+  });
+
+  testWidgets('About shows the version and opens the licences', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Open-source licences'), 200);
+
+    expect(find.text('1.2.3 (4)'), findsOneWidget);
+    expect(find.textContaining('Reado works offline'), findsOneWidget);
+    expect(find.textContaining('Open English WordNet 2025'), findsOneWidget);
+    await tester.ensureVisible(find.text('Open-source licences'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open-source licences'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  testWidgets('fits a small phone with large text', (tester) async {
+    useSmallPhoneWithLargeText(tester);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Dark'), findsOneWidget);
+  });
+
+  testWidgets('on a tablet the settings keep to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expectReadableWidth(tester, find.byType(ListTile));
+  });
+
+  testWidgets('fits a phone in landscape', (tester) async {
+    useLandscapePhone(tester);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.byType(ListTile).first).dx,
+      greaterThanOrEqualTo(landscapeCutout),
     );
   });
 }

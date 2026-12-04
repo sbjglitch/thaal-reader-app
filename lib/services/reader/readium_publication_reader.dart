@@ -4,9 +4,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_readium/flutter_readium.dart' hide PublicationFormat;
 
 import '../../app/theme/highlight_colors.dart';
+import '../../app/theme/reading_page_colors.dart';
 import '../../domain/entities/enums.dart';
 import '../../domain/entities/locator_envelope.dart';
 import '../../domain/entities/reader_preferences.dart';
+import '../../domain/services/sentence_around.dart';
+import 'epub_progression_map.dart';
+import 'pdf_page_turns.dart';
 import 'publication_reader.dart';
 
 /// [PublicationReader] backed by `flutter_readium` 0.9.0. The only place,
@@ -31,6 +35,16 @@ class ReadiumPublicationReader implements PublicationReader {
   Publication? _publication;
   PublicationFormat? _format;
   List<Link> _toc = const [];
+
+  /// Whole-book position map of the open EPUB; null for PDF or when the
+  /// file could not be read.
+  EpubProgressionMap? _epubProgression;
+
+  /// Where PDF page turns go, while a paginated PDF is open: turns jump to
+  /// the page instead of playing the engine's own slide under the app's
+  /// turn animation; null otherwise.
+  PdfPageTurns? _pdfTurns;
+  bool _pdfPaginated = false;
 
   @override
   Stream<ReaderEvent> get events => _events.stream;
@@ -66,6 +80,7 @@ class ReadiumPublicationReader implements PublicationReader {
       case PublicationFormat.pdf:
         _readium.setDefaultPDFPreferences(pdfPreferencesFrom(appearance));
     }
+    _pdfPaginated = appearance.preferences.pdfLayout == PageLayout.paginated;
 
     final Publication publication;
     try {
@@ -86,6 +101,15 @@ class ReadiumPublicationReader implements PublicationReader {
     _publication = publication;
     _format = format;
     _toc = publication.tocFlattened;
+    final pages = publication.metadata.numberOfPages ?? 0;
+    _pdfTurns = format == PublicationFormat.pdf && pages > 0
+        ? PdfPageTurns(pages)
+        : null;
+    if (format == PublicationFormat.epub) {
+      _epubProgression = EpubProgressionMap.fromFile(filePath, [
+        for (final link in publication.readingOrder) link.href,
+      ]);
+    }
     _listen(generation);
     return OpenedPublication(
       title: publication.metadata.title,
@@ -139,7 +163,11 @@ class ReadiumPublicationReader implements PublicationReader {
         _readium.onTextLocatorChanged.listen((locator) {
           final format = _format;
           if (!current() || format == null) return;
-          _events.add(ReaderPositionChanged(positionFrom(locator, format)));
+          final position = positionFrom(locator, format);
+          if (position.pageNumber case final page?) {
+            _pdfTurns?.reported(page);
+          }
+          _events.add(ReaderPositionChanged(position));
         }),
       )
       ..add(
@@ -156,6 +184,7 @@ class ReadiumPublicationReader implements PublicationReader {
   Widget buildView({
     LocatorEnvelope? initialLocator,
     required ValueNotifier<bool> controlsVisible,
+    ValueNotifier<bool>? selecting,
     required Widget loading,
   }) {
     final publication = _publication;
@@ -168,20 +197,20 @@ class ReadiumPublicationReader implements PublicationReader {
     return ReadiumReaderWidget(
       publication: publication,
       selectionActions: highlights ? _textActions : const [],
+      // The selected text is user content and is not kept here.
+      onTextSelected: selecting == null
+          ? null
+          : (_) {
+              if (current()) selecting.value = true;
+            },
       onSelectionAction: highlights
           ? (event) {
+              // The engine closes the selection after an action.
+              selecting?.value = false;
               final action = textActionFor(event.actionId);
               if (!current() || action == null) return;
               _events.add(
-                ReaderTextActionEvent(
-                  action: action,
-                  locator: LocatorEnvelope(
-                    format: PublicationFormat.epub,
-                    locator: event.locator.toJson(),
-                  ),
-                  selectedText:
-                      event.selectedText ?? event.locator.text?.highlight,
-                ),
+                textActionEvent(action, event.locator, event.selectedText),
               );
             }
           : null,
@@ -207,15 +236,28 @@ class ReadiumPublicationReader implements PublicationReader {
   }
 
   @override
-  Future<void> goForward() => _ifOpen(_readium.goForward);
+  Future<void> goForward() => _ifOpen(() => _turn(forward: true));
 
   @override
-  Future<void> goBackward() => _ifOpen(_readium.goBackward);
+  Future<void> goBackward() => _ifOpen(() => _turn(forward: false));
+
+  /// A paginated PDF jumps to the page, which the engine shows without a
+  /// slide of its own; otherwise the engine turns (and reports the ends of
+  /// the book).
+  Future<void> _turn({required bool forward}) async {
+    final turns = _pdfTurns;
+    final page = _pdfPaginated ? turns?.turn(forward: forward) : null;
+    if (turns == null || page == null) {
+      return forward ? _readium.goForward() : _readium.goBackward();
+    }
+    await _readium.goToProgression(pdfProgressionForPage(page, turns.pages));
+  }
 
   @override
   Future<bool> goToTocEntry(TocEntry entry) async {
     final publication = _publication;
     if (publication == null || entry.index >= _toc.length) return false;
+    _pdfTurns?.movedElsewhere();
     try {
       return await _readium.goByLink(_toc[entry.index], publication);
     } on ReadiumException {
@@ -235,6 +277,8 @@ class ReadiumPublicationReader implements PublicationReader {
           // Also the default, so a reload keeps it.
           _readium.setDefaultPreferences(preferences);
         case PublicationFormat.pdf:
+          _pdfPaginated =
+              appearance.preferences.pdfLayout == PageLayout.paginated;
           // setPDFPreferences replaces the whole set (spike finding 4); the
           // mapping always sends every field.
           final preferences = pdfPreferencesFrom(appearance);
@@ -251,6 +295,7 @@ class ReadiumPublicationReader implements PublicationReader {
   Future<bool> goToLocator(LocatorEnvelope locator) async {
     final target = Locator.fromJson(locator.locator);
     if (_publication == null || target == null) return false;
+    _pdfTurns?.movedElsewhere();
     try {
       return await _readium.goToLocator(target);
     } on ReadiumException {
@@ -258,18 +303,106 @@ class ReadiumPublicationReader implements PublicationReader {
     }
   }
 
+  @override
+  bool get supportsProgressionJump => switch (_format) {
+    PublicationFormat.epub =>
+      _epubProgression?.resourceCount == _publication?.readingOrder.length,
+    PublicationFormat.pdf => (pageCount ?? 0) > 0,
+    null => false,
+  };
+
+  @override
+  int? get pageCount => _format == PublicationFormat.pdf
+      ? _publication?.metadata.numberOfPages
+      : null;
+
+  /// From the app's own map of Readium's positions, used only when it
+  /// matches the publication (as for [supportsProgressionJump]).
+  @override
+  int? get locationCount =>
+      _format == PublicationFormat.epub && supportsProgressionJump
+      ? _epubProgression?.total
+      : null;
+
+  @override
+  Future<bool> goToProgression(double progression) async {
+    final publication = _publication;
+    if (publication == null || !supportsProgressionJump) return false;
+    _pdfTurns?.movedElsewhere();
+    try {
+      switch (_format) {
+        case PublicationFormat.pdf:
+          // Sent as the progression of a whole page, which the Android PDF
+          // navigator rounds back to that page.
+          final pages = pageCount!;
+          final page = pdfPageForProgression(progression, pages);
+          return await _readium.goToProgression(
+            pdfProgressionForPage(page, pages),
+          );
+        case PublicationFormat.epub:
+          final target = _epubProgression!.resolve(progression);
+          final link = publication.readingOrder[target.index];
+          return await _readium.goToLocator(
+            Locator(
+              href: link.href,
+              type: link.type ?? 'application/xhtml+xml',
+              locations: Locations(progression: target.progression),
+            ),
+          );
+        case null:
+          return false;
+      }
+    } on ReadiumException {
+      return false;
+    }
+  }
+
   static const _highlightGroup = 'thaal_highlights';
   static const _textActions = [
+    SelectionAction(id: 'thaal_look_up', title: 'Look up'),
     SelectionAction(id: 'thaal_highlight', title: 'Highlight'),
     SelectionAction(id: 'thaal_note', title: 'Note'),
+    SelectionAction(id: 'thaal_quote', title: 'Save quote'),
   ];
 
   /// Visible for tests.
+  /// The app's event for [action] on a selection at [locator]: the
+  /// sentence around it is found from the text the engine gives near it.
+  /// Visible for testing.
+  static ReaderTextActionEvent textActionEvent(
+    ReaderTextAction action,
+    Locator locator,
+    String? selectedText,
+  ) {
+    final text = locator.text;
+    return ReaderTextActionEvent(
+      action: action,
+      locator: LocatorEnvelope(
+        format: PublicationFormat.epub,
+        locator: locator.toJson(),
+      ),
+      selectedText: selectedText ?? text?.highlight,
+      sentence: sentenceAround(
+        before: text?.before,
+        selected: text?.highlight ?? selectedText,
+        after: text?.after,
+      ),
+    );
+  }
+
   static ReaderTextAction? textActionFor(String actionId) => switch (actionId) {
+    'thaal_look_up' => ReaderTextAction.lookUp,
     'thaal_highlight' => ReaderTextAction.highlight,
     'thaal_note' => ReaderTextAction.note,
+    'thaal_quote' => ReaderTextAction.quote,
     _ => null,
   };
+
+  @override
+  // Readium's Android PDF engine (Pdfium adapter, toolkit 3.4.0) only acts
+  // on fit width; "whole page" is passed through and ignored, so pages are
+  // always fitted to the width. Not yet verified on iOS (on hold).
+  bool get supportsPdfPageFit => false;
 
   @override
   bool get supportsHighlights =>
@@ -283,6 +416,74 @@ class ReadiumPublicationReader implements PublicationReader {
         _highlightGroup,
         decorationsFrom(highlights),
       );
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  static const _searchGroup = 'thaal_search';
+
+  @override
+  bool get supportsSearch =>
+      _publication != null && _format == PublicationFormat.epub;
+
+  @override
+  Future<List<ReaderSearchResult>> search(String query) async {
+    if (!supportsSearch) {
+      throw const ReaderFailure(ReaderFailureKind.unsupported, code: 'search');
+    }
+    final generation = _generation;
+    final List<TextSearchResult> found;
+    try {
+      found = await _readium.searchInPublication(query);
+    } on ReadiumException catch (error) {
+      throw mapReadiumError(error.error);
+    }
+    // A search that outlived its session would point into another book.
+    if (generation != _generation) return const [];
+    return [for (final result in found) ?searchResultFrom(result)];
+  }
+
+  /// Maps an engine search result, or returns null when it has no matched
+  /// text to show. Visible for tests.
+  static ReaderSearchResult? searchResultFrom(TextSearchResult result) {
+    final text = result.locator.text;
+    final match = _collapse(text?.highlight ?? '').trim();
+    if (match.isEmpty) return null;
+    final title = result.chapterTitle ?? result.locator.title;
+    return ReaderSearchResult(
+      locator: LocatorEnvelope(
+        format: PublicationFormat.epub,
+        locator: result.locator.toJson(),
+      ),
+      before: _collapse(text?.before ?? '').trimLeft(),
+      match: match,
+      after: _collapse(text?.after ?? '').trimRight(),
+      chapterTitle: title == null || title.trim().isEmpty ? null : title.trim(),
+    );
+  }
+
+  static final _whitespace = RegExp(r'\s+');
+  static String _collapse(String text) => text.replaceAll(_whitespace, ' ');
+
+  @override
+  Future<bool> showSearchMatch(LocatorEnvelope? locator) async {
+    if (!supportsSearch) return false;
+    final target = locator == null ? null : Locator.fromJson(locator.locator);
+    if (locator != null && target == null) return false;
+    try {
+      await _readium.applyDecorations(_searchGroup, [
+        if (target != null)
+          ReaderDecoration(
+            id: 'search_match',
+            locator: target,
+            style: const ReaderDecorationStyle(
+              style: DecorationStyle.underline,
+              tint: ReadingPageColors.searchMatch,
+            ),
+          ),
+      ]);
       return true;
     } on Exception {
       return false;
@@ -307,13 +508,33 @@ class ReadiumPublicationReader implements PublicationReader {
   ];
 
   /// Visible for tests. `fontSize` is a ratio in 0.9.0 (spike finding 5).
+  ///
+  /// Each call replaces the engine's EPUB preferences as a whole (Android
+  /// `setPreferences` builds a fresh set), so a null field means "the
+  /// publication's own value". Readium applies `textAlign` only while
+  /// publisher styles are off, so a forced alignment turns them off and
+  /// "original" turns them back on.
   static EPUBPreferences epubPreferencesFrom(ReaderAppearance appearance) {
     final preferences = appearance.preferences;
+    final alignment = preferences.textAlignment;
     return EPUBPreferences(
       fontSize: preferences.fontScale,
       scroll: preferences.epubLayout == PageLayout.scroll,
       backgroundColor: appearance.background,
       textColor: appearance.foreground,
+      pageMargins: preferences.pageMargins,
+      publisherStyles: alignment == TextAlignment.original,
+      textAlign: switch (alignment) {
+        TextAlignment.original => null,
+        TextAlignment.start => TextAlign.start,
+        TextAlignment.justify => TextAlign.justify,
+      },
+      // Generic CSS families resolve to the device's own fonts.
+      fontFamily: switch (preferences.fontFace) {
+        FontFace.original => null,
+        FontFace.serif => 'serif',
+        FontFace.sansSerif => 'sans-serif',
+      },
     );
   }
 
@@ -345,6 +566,8 @@ class ReadiumPublicationReader implements PublicationReader {
     _publication = null;
     _format = null;
     _toc = const [];
+    _epubProgression = null;
+    _pdfTurns = null;
     await _closeQuietly();
   }
 
@@ -378,6 +601,9 @@ class ReadiumPublicationReader implements PublicationReader {
       progression: total == null || total.isNaN ? null : total.clamp(0.0, 1.0),
       // In PDF locators `position` is the page number (spike finding).
       pageNumber: format == PublicationFormat.pdf && page != null && page > 0
+          ? page
+          : null,
+      location: format == PublicationFormat.epub && page != null && page > 0
           ? page
           : null,
       chapterTitle: locator.title,

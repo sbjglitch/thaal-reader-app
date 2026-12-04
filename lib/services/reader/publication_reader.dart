@@ -39,6 +39,7 @@ final class ReaderPosition {
     required this.locator,
     this.progression,
     this.pageNumber,
+    this.location,
     this.chapterTitle,
   });
 
@@ -51,6 +52,10 @@ final class ReaderPosition {
   /// One-based page number. Set for PDF only: EPUB "pages" depend on font
   /// size and screen, so they are not stored.
   final int? pageNumber;
+
+  /// One-based location in an EPUB: Readium's position number, which
+  /// stays with the text whatever its size. Shown only, never stored.
+  final int? location;
 
   /// Title of the current chapter, when the engine reports one.
   final String? chapterTitle;
@@ -127,8 +132,9 @@ final class ReaderReachedEnd extends ReaderEvent {
 }
 
 /// Actions the reader offers on selected text where highlights are
-/// supported (EPUB only; spec §11).
-enum ReaderTextAction { highlight, note }
+/// supported (EPUB only; spec §11): look it up in the dictionary, highlight
+/// it, highlight it with a note, or save it as a quote.
+enum ReaderTextAction { lookUp, highlight, note, quote }
 
 /// The user chose a [ReaderTextAction] on selected text. [locator] anchors
 /// the selection; [selectedText] is user content and must never be logged.
@@ -137,11 +143,16 @@ final class ReaderTextActionEvent extends ReaderEvent {
     required this.action,
     required this.locator,
     this.selectedText,
+    this.sentence,
   });
 
   final ReaderTextAction action;
   final LocatorEnvelope locator;
   final String? selectedText;
+
+  /// The sentence around the selection, when the engine gives the text
+  /// near it (private reading content: never log it).
+  final String? sentence;
 }
 
 /// The user tapped a highlight shown with [PublicationReader.showHighlights].
@@ -164,6 +175,28 @@ final class ReaderHighlight {
   final HighlightColor color;
 }
 
+/// One match of a text search in the open publication. The text fields are
+/// publication content and must never be logged.
+final class ReaderSearchResult {
+  const ReaderSearchResult({
+    required this.locator,
+    required this.match,
+    this.before = '',
+    this.after = '',
+    this.chapterTitle,
+  });
+
+  /// Where the match is; pass it to [PublicationReader.goToLocator].
+  final LocatorEnvelope locator;
+
+  /// The matched text and a little of the text around it, with runs of
+  /// whitespace collapsed.
+  final String before;
+  final String match;
+  final String after;
+  final String? chapterTitle;
+}
+
 /// An error reported while reading. [fatal] errors leave the reader unusable.
 final class ReaderErrorEvent extends ReaderEvent {
   const ReaderErrorEvent(this.failure, {required this.fatal});
@@ -171,6 +204,19 @@ final class ReaderErrorEvent extends ReaderEvent {
   final ReaderFailure failure;
   final bool fatal;
 }
+
+/// The one-based PDF page for a whole-document [progression] of [pages]
+/// pages, rounded as the Android PDF navigator rounds it, so a page shown
+/// while dragging is the page a jump opens.
+int pdfPageForProgression(double progression, int pages) {
+  final clamped = progression.isNaN ? 0.0 : progression.clamp(0.0, 1.0);
+  return ((clamped * (pages - 1)).round() + 1).clamp(1, pages);
+}
+
+/// The whole-document progression of one-based [page] of [pages]; the
+/// inverse of [pdfPageForProgression].
+double pdfProgressionForPage(int page, int pages) =>
+    pages <= 1 ? 0 : ((page - 1) / (pages - 1)).clamp(0.0, 1.0);
 
 /// Reads display details out of stored locators without an open
 /// publication, so lists of saved locations can show a chapter or page.
@@ -208,10 +254,13 @@ abstract interface class PublicationReader {
 
   /// The engine view for the open publication, starting at [initialLocator]
   /// when given. [controlsVisible] is toggled by a tap in the middle of the
-  /// page.
+  /// page. [selecting] is set to true when the user selects text, and back
+  /// to false when a text action is chosen; the caller clears it when a
+  /// tap ends the selection.
   Widget buildView({
     LocatorEnvelope? initialLocator,
     required ValueNotifier<bool> controlsVisible,
+    ValueNotifier<bool>? selecting,
     required Widget loading,
   });
 
@@ -225,9 +274,46 @@ abstract interface class PublicationReader {
   /// Returns false when the location cannot be found.
   Future<bool> goToLocator(LocatorEnvelope locator);
 
+  /// Whether [goToProgression] can jump anywhere in the open publication.
+  /// False when nothing is open or the engine cannot place a whole-book
+  /// position; callers hide the scrubber then.
+  bool get supportsProgressionJump;
+
+  /// Number of pages of the open PDF; null for EPUB or when unknown.
+  int? get pageCount;
+
+  /// Number of locations ([ReaderPosition.location]) in the open EPUB;
+  /// null for PDF or when unknown.
+  int? get locationCount;
+
+  /// Moves to [progression] (0.0–1.0) of the whole publication: a page for
+  /// PDF, a chapter and a point within it for EPUB. Returns false when it
+  /// cannot be resolved.
+  Future<bool> goToProgression(double progression);
+
   /// Whether the open publication supports text highlights. False for PDF
   /// and when nothing is open; callers hide highlight controls then.
   bool get supportsHighlights;
+
+  /// Whether the "whole page" PDF fit is applied. Callers hide the page
+  /// fit choice when it is not.
+  bool get supportsPdfPageFit;
+
+  /// Whether text search works for the open publication. False for PDF,
+  /// which the Android engine cannot search, and when nothing is open;
+  /// callers hide search then.
+  bool get supportsSearch;
+
+  /// Every match of [query] in the open publication, in reading order.
+  /// Throws [ReaderFailure] when the engine search fails. The engine cannot
+  /// cancel a search, so a caller that no longer wants the results ignores
+  /// them.
+  Future<List<ReaderSearchResult>> search(String query);
+
+  /// Marks the search match at [locator] over the text, replacing any
+  /// earlier mark; null removes it. Returns false when it could not be
+  /// drawn.
+  Future<bool> showSearchMatch(LocatorEnvelope? locator);
 
   /// Replaces every highlight drawn over the open publication. Highlights
   /// whose locator the engine cannot read are skipped, not deleted.

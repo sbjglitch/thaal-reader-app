@@ -4,6 +4,12 @@ abstract interface class CollectionRepository {
   /// All collections ordered by name.
   Stream<List<Collection>> watchCollections();
 
+  /// All collections ordered by name, each with its number of books.
+  Stream<List<CollectionSummary>> watchCollectionSummaries();
+
+  /// IDs of the collections that contain [bookId].
+  Stream<Set<String>> watchCollectionIdsForBook(String bookId);
+
   Future<void> createCollection(Collection collection);
 
   Future<void> renameCollection(String collectionId, String name);

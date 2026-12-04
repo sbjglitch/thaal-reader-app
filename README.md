@@ -1,14 +1,16 @@
-# Thaal
+# Reado
 
 An offline-first EPUB and PDF reader for Android and iOS, built with Flutter.
 No accounts, no backend, no network: publications and reading data stay on
 the device.
 
-> **Status:** Milestone 6 (backup and restore). Import, the library,
-> reading EPUB and PDF books with a table of contents, saved reading
-> position, reading settings, bookmarks, EPUB highlights and notes, the
-> app theme setting, and full and library-only backup and restore work.
-> Android is the first target;
+> **Status:** Milestone 7 (Android hardening and release). Import, the
+> library with search, filters, collections and custom covers, reading
+> EPUB and PDF books (themes, text and page settings, search, contents,
+> PDF margin cropping and zoom), saved reading position, bookmarks, EPUB
+> highlights and notes, quotes, an offline dictionary with a vocabulary
+> list, and full and library-only backup and restore work. Backups do not
+> include quotes or saved words yet. Android is the first target;
 > **iOS work is on hold**.
 
 Product scope, architecture and milestones live in [`docs/`](docs/README.md).
@@ -43,7 +45,9 @@ cd thaal-reader-app
 flutter pub get
 ```
 
-Application ID / bundle ID: `com.sbjglitch.thaal`. Display name: Thaal.
+Application ID / bundle ID: `com.sbjglitch.thaal`. Display name: Reado.
+The code and identifiers keep the project's first name, Thaal (the Dart
+package `thaal`, the application ID and the repository name).
 
 ### Generated code
 

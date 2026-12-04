@@ -137,6 +137,10 @@ class _ConfirmBackupDialogState extends State<_ConfirmBackupDialog> {
                         'restoring, books must be imported again to be read.',
             ),
             const SizedBox(height: AppSpacing.space12),
+            // Until backup format version 2 (IMPLEMENTATION_PLAN.md,
+            // quotes and vocabulary, phase 4).
+            const Text('Quotes and saved words are not included yet.'),
+            const SizedBox(height: AppSpacing.space12),
             const Text(
               'The backup is not encrypted. Anyone with the file can read '
               'what it contains.',

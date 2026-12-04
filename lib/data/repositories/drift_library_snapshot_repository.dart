@@ -91,6 +91,7 @@ class DriftLibrarySnapshotRepository implements LibrarySnapshotRepository {
                     ),
                     updatedAt: toEpochMillis(book.updatedAt),
                     metadataJson: Value(book.metadataJson),
+                    pdfDarkStyle: Value(book.pdfDarkStyle),
                   ),
               ])
               ..insertAll(_db.readingProgressEntries, [

@@ -1,0 +1,1201 @@
+/*
+ * Shared styles for the Reado HTML previews: reset, preview chrome (header,
+ * theme toggle, state grid), the 402 x 874 phone frame, text-style classes and
+ * the design-system components the previews use.
+ *
+ * Colour, spacing, radius, type and shadow all come from tokens.css.
+ * A few components draw values that Figma leaves unbound or off-scale. Those
+ * are copied as component-local custom properties, each with a comment naming
+ * the Figma node, as the component map asks. They are not global tokens.
+ */
+
+/* ---------- Reset ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-soft);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  color: var(--text-primary);
+  background: var(--bg-soft);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, p, dl, dd, ul, ol, figure {
+  margin: 0;
+}
+
+ul, ol {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---------- Text styles (sizes follow --font-scale) ---------- */
+.t-display {
+  font-size: calc(var(--ui-display-size) * var(--font-scale));
+  line-height: calc(var(--ui-display-line) * var(--font-scale));
+  font-weight: var(--ui-display-weight);
+  letter-spacing: var(--ui-display-tracking);
+}
+.t-title-md {
+  font-size: calc(var(--ui-title-md-size) * var(--font-scale));
+  line-height: calc(var(--ui-title-md-line) * var(--font-scale));
+  font-weight: var(--ui-title-md-weight);
+  letter-spacing: var(--ui-title-md-tracking);
+}
+.t-heading {
+  font-size: calc(var(--ui-heading-heading-size) * var(--font-scale));
+  line-height: calc(var(--ui-heading-heading-line) * var(--font-scale));
+  font-weight: var(--ui-heading-heading-weight);
+  letter-spacing: var(--ui-heading-heading-tracking);
+}
+.t-heading-sm {
+  font-size: calc(var(--ui-heading-sm-size) * var(--font-scale));
+  line-height: calc(var(--ui-heading-sm-line) * var(--font-scale));
+  font-weight: var(--ui-heading-sm-weight);
+  letter-spacing: var(--ui-heading-sm-tracking);
+}
+.t-body {
+  font-size: calc(var(--ui-body-body-size) * var(--font-scale));
+  line-height: calc(var(--ui-body-body-line) * var(--font-scale));
+  font-weight: var(--ui-body-body-weight);
+}
+.t-body-md {
+  font-size: calc(var(--ui-body-md-size) * var(--font-scale));
+  line-height: calc(var(--ui-body-md-line) * var(--font-scale));
+  font-weight: var(--ui-body-md-weight);
+}
+.t-body-strong {
+  font-size: calc(var(--ui-body-body-strong-size) * var(--font-scale));
+  line-height: calc(var(--ui-body-body-strong-line) * var(--font-scale));
+  font-weight: var(--ui-body-body-strong-weight);
+}
+.t-button {
+  font-size: calc(var(--ui-button-size) * var(--font-scale));
+  line-height: calc(var(--ui-button-line) * var(--font-scale));
+  font-weight: var(--ui-button-weight);
+}
+.t-label {
+  font-size: calc(var(--ui-label-size) * var(--font-scale));
+  line-height: calc(var(--ui-label-line) * var(--font-scale));
+  font-weight: var(--ui-label-weight);
+}
+.t-caption {
+  font-size: calc(var(--ui-caption-size) * var(--font-scale));
+  line-height: calc(var(--ui-caption-line) * var(--font-scale));
+  font-weight: var(--ui-caption-weight);
+}
+.t-caption-small {
+  font-size: calc(var(--ui-caption-small-size) * var(--font-scale));
+  line-height: calc(var(--ui-caption-small-line) * var(--font-scale));
+  font-weight: var(--ui-caption-small-weight);
+}
+.t-caption-small-strong {
+  font-size: calc(var(--ui-caption-small-strong-size) * var(--font-scale));
+  line-height: calc(var(--ui-caption-small-strong-line) * var(--font-scale));
+  font-weight: var(--ui-caption-small-strong-weight);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Preview chrome ---------- */
+.preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-24);
+  padding: var(--space-16) var(--space-24);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.preview-bar__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.preview-bar__crumb {
+  color: var(--text-muted);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--bg-soft);
+}
+
+.theme-toggle button {
+  min-width: 72px;
+  min-height: var(--size-tap-target);
+  padding: 0 var(--space-16);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.theme-toggle button[aria-pressed="true"] {
+  background: var(--bg-page);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-floating);
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-48) var(--space-32);
+  padding: var(--space-32) var(--space-24) var(--space-48);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  width: 402px;
+  flex: none;
+}
+
+.state__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  color: var(--text-primary);
+}
+
+.state__id {
+  flex: none;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.state__note {
+  color: var(--text-muted);
+}
+
+.state__note + .state__note {
+  margin-top: calc(-1 * var(--space-4));
+}
+
+.not-shown {
+  max-width: 860px;
+  padding: 0 var(--space-24) var(--space-48);
+  color: var(--text-muted);
+}
+
+.not-shown h2 {
+  color: var(--text-primary);
+  margin-bottom: var(--space-8);
+}
+
+.not-shown li + li {
+  margin-top: var(--space-8);
+}
+
+@media (max-width: 460px) {
+  .preview-bar {
+    position: static; /* at phone width a sticky bar would cover the frames */
+    padding: var(--space-12) var(--space-16);
+  }
+  .states {
+    padding-inline: 0;
+  }
+  .state__label,
+  .state__note,
+  .not-shown {
+    padding-inline: var(--space-16);
+  }
+}
+
+/* ---------- Phone frame ---------- */
+.phone {
+  position: relative;
+  width: 402px;
+  height: 874px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radius-3xl);
+  outline: 1px solid var(--border-strong);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page);
+}
+
+.scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Shows a scroll position in a static preview: set --scroll on the element. */
+.scroll__inner {
+  transform: translateY(calc(-1 * var(--scroll, 0px)));
+}
+/* Shows the list scrolled to its end: the content's bottom edge meets the
+   bottom of the scroll area and any overflow is cut at the top. Use only when
+   the content is taller than the area. */
+.scroll--at-end {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.scroll--at-end > .scroll__inner {
+  flex: none;
+}
+
+/* ---------- Icons ---------- */
+.icon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.icon--22 { width: 22px; height: 22px; }
+.icon--20 { width: 20px; height: 20px; }
+.icon--18 { width: 18px; height: 18px; }
+.icon--38 { width: 38px; height: 38px; }
+
+/* Marked stand-in for an icon that is not in the Icons page yet. */
+.icon-placeholder {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px dashed currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 8px;   /* preview-only label inside the 22 px placeholder box; not a Figma value */
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ---------- Status bar (138:573, device chrome) ---------- */
+.status-bar {
+  --status-bar-height: 51px; /* off-scale, device chrome 138:573 */
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: var(--status-bar-height);
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+.status-bar__time {
+  position: absolute;
+  left: 0;
+  top: 15px;
+  width: 134px;
+  text-align: center;
+  /* Device chrome, as drawn in Status bar 138:573 (SF Pro 17/22 SemiBold); not a Reado text style. */
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.status-bar__camera {
+  position: absolute;
+  left: 140px;
+  top: 11px;
+  width: 122px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--neutral-975);
+}
+.status-bar__indicators {
+  position: absolute;
+  right: 26px;
+  top: 21px;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-8);
+  height: 13px;
+}
+.status-bar__signal {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.status-bar__signal i {
+  width: 3px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.status-bar__signal i:nth-child(1) { height: 4px; }
+.status-bar__signal i:nth-child(2) { height: 6px; }
+.status-bar__signal i:nth-child(3) { height: 9px; }
+.status-bar__signal i:nth-child(4) { height: 12px; }
+.status-bar__battery {
+  width: 25px;
+  height: 12px;
+  padding: 2px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.status-bar__battery i {
+  display: block;
+  width: 80%;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* ---------- Icon button (107:76, Style=Plain) ---------- */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--size-tap-target);
+  height: var(--size-tap-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.icon-btn--muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Button (107:61) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--size-tap-target);
+  padding: var(--space-4) var(--space-20);
+  border: 0;
+  border-radius: var(--radius-lg);
+  text-align: center;
+  cursor: pointer;
+}
+.btn--primary { background: var(--accent-fill); color: var(--text-on-accent); }
+.btn--secondary { background: var(--bg-soft); color: var(--text-primary); }
+.btn--danger { background: var(--danger-fill); color: var(--text-on-accent); }
+.btn--block { width: 100%; }
+
+/* ---------- Text button (156:657) ---------- */
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--size-tap-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.text-btn--accent { color: var(--accent-text); }
+.text-btn--danger { color: var(--danger-text); }
+
+/* ---------- Status chip (108:59) ---------- */
+.chip {
+  --chip-height: 24px;  /* off-scale, 108:59 */
+  --chip-pad-x: 9px;    /* off-scale, 108:59 */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--chip-height);
+  padding: 0 var(--chip-pad-x);
+  border-radius: var(--radius-lg);
+  white-space: nowrap;
+}
+.chip--accent { background: var(--accent-soft); color: var(--accent-text); }
+.chip--success { background: var(--success-soft); color: var(--success-text); }
+.chip--neutral { background: var(--bg-soft); color: var(--text-muted); }
+/* proposed — approved for preview (P1) */
+.chip--danger { background: var(--status-chip-danger-bg); color: var(--status-chip-danger-text); }
+
+/* ---------- Home header (138:591) ---------- */
+.home-header {
+  --home-header-pad-y: 16px; /* unbound in 138:591 */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--home-header-pad-y) var(--space-16);
+  background: var(--bg-page);
+}
+.home-header__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+.home-header__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+/* App logo (138:586). The Logo glyph (138:585) could not be exported from
+   Figma in this session, so the tile is drawn without it. */
+.app-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--accent-brand);
+}
+/* Wordmark: brand lettering, not a text style (138:591 description). */
+.wordmark {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--text-primary);
+}
+
+/* ---------- Section header (138:608) ---------- */
+.section-header {
+  --section-header-pad-top: 18px;    /* off-scale, 138:608 */
+  --section-header-pad-bottom: 10px; /* off-scale, 138:608 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: var(--section-header-pad-top) var(--space-20) var(--section-header-pad-bottom);
+}
+.section-header__title {
+  color: var(--text-primary);
+}
+
+/* ---------- Generated cover art (placeholder) ----------
+   A book colour plus the title. Each cover sets --cover-bg and --cover-ink
+   inline: those are the only raw colours in screen files. */
+.cover-title {
+  position: absolute;
+  font-family: var(--font-reading);
+  font-weight: 400;
+  color: var(--cover-ink);
+  overflow-wrap: normal;
+  hyphens: manual; /* long words carry &shy; in the markup */
+}
+.spine {
+  position: absolute;
+  top: -1px;
+  background: #000; /* cover art: spine shadow, as drawn in 144:3081 */
+  pointer-events: none;
+}
+
+/* ---------- Book cover tile (215:1509, Reading now shelf) ---------- */
+.shelf {
+  display: flex;
+  gap: var(--space-20);
+  padding-left: var(--space-20);
+  overflow: hidden;
+}
+.cover-tile {
+  --cover-tile-w: 169px; /* 132:288 */
+  --cover-tile-h: 260px; /* 132:288 */
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  width: var(--cover-tile-w);
+  height: var(--cover-tile-h);
+  padding: var(--space-12);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  background: var(--cover-bg);
+  box-shadow: var(--shadow-cover-tile);
+  cursor: pointer;
+  text-align: left;
+}
+.cover-tile .cover-title {
+  top: var(--space-16);
+  left: var(--space-16);
+  right: var(--space-12);
+  font-size: 30px;   /* cover art: Literata 30/95% (132:288) */
+  line-height: 0.95;
+}
+.progress-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.progress-ring {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+.progress-ring__track { stroke: var(--border-strong); }
+.progress-ring__arc { stroke: var(--text-primary); }
+
+/* ---------- Book grid tile (140:606) ---------- */
+.book-grid {
+  --book-grid-gap-x: 13.5px; /* off-scale, 141:84 */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-20) var(--book-grid-gap-x);
+  padding: 0 var(--space-24);
+}
+.tile {
+  --tile-gap: 2px; /* off-scale, 140:584 */
+  display: flex;
+  flex-direction: column;
+  gap: var(--tile-gap);
+  width: 109px;
+}
+/* Cover treatment from the book thumbnail 225:2022: a dark left edge, a
+   spine crease with a faint highlight beside it, light top and right edges
+   and a soft shade along the bottom. Every layer is cover art, so the raw
+   colours below are allowed. */
+.tile__cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 167px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px 4px 4px 2px; /* off-scale; 225:2022 has 3 all round, user asked for 2 at the spine and 4 on the right on 2026-12-04 */
+  background: var(--cover-bg);
+  box-shadow:
+    var(--shadow-book-thumbnail),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),  /* top edge, 225:2034 */
+    inset -1px 0 1px rgba(255, 255, 255, 0.16), /* right edge, 225:2035 */
+    inset 0 -2px 2px rgba(0, 0, 0, 0.16);       /* bottom shade, 225:2032 */
+  cursor: pointer;
+}
+/* Left edge, 225:2024. */
+.tile__cover::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 3px;
+  height: 169px;
+  background: #000;
+  opacity: 0.34;
+  filter: blur(0.4px);
+  pointer-events: none;
+}
+/* Spine crease, 225:2030. */
+.tile__cover .spine {
+  top: -19px;
+  left: 4px;
+  width: 3px;
+  height: 205px;
+  opacity: 0.4;
+  filter: blur(0.75px);
+}
+/* Highlight beside the crease, 225:2037. */
+.tile__cover::after {
+  content: "";
+  position: absolute;
+  top: -19px;
+  left: 2px;
+  width: 3px;
+  height: 205px;
+  background: #fff;
+  opacity: 0.06;
+  filter: blur(0.75px);
+  pointer-events: none;
+}
+.tile__cover .cover-title {
+  top: var(--space-12);
+  left: var(--space-12);
+  right: var(--space-8);
+  font-size: 16px;   /* cover art */
+  line-height: 0.95;
+  text-align: left;
+}
+.tile__meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 24px;   /* 140:584 meta row */
+  padding-right: 36px; /* 140:584: keeps the status text clear of the More button that overhangs the row */
+  color: var(--text-muted);
+}
+/* proposed — approved for preview (P2: State=File missing) */
+.tile__meta--missing {
+  color: var(--book-grid-tile-missing-meta);
+}
+.tile__more {
+  position: absolute;
+  top: 50%;
+  right: -12px;
+  transform: translateY(-50%);
+}
+
+/* ---------- Book list item (132:295) ---------- */
+.list-item {
+  --list-item-gap: 14px;   /* off-scale, 132:295 */
+  --list-item-pad-y: 10px; /* off-scale, 132:295 */
+  display: flex;
+  align-items: center;
+  gap: var(--list-item-gap);
+  padding: var(--list-item-pad-y) var(--space-4) var(--list-item-pad-y) var(--space-20);
+}
+.mini-cover {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 78px;
+  overflow: hidden;
+  border-radius: 1.5px 5px 5px 1.5px; /* off-scale, 132:296 */
+  background: var(--cover-bg);
+  box-shadow: var(--shadow-cover);
+}
+.mini-cover .cover-title {
+  top: 6px;
+  left: 7px;
+  width: 41px;
+  font-size: 9px; /* cover art, 132:297 */
+  line-height: 1;
+  text-transform: uppercase;
+}
+.mini-cover .spine {
+  left: 2px;
+  width: 2px;
+  height: 80px;
+  opacity: 0.7;
+  filter: blur(1.5px);
+}
+.list-item__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px; /* off-scale, 132:295 text column */
+  min-width: 0;
+}
+.list-item__status {
+  padding-top: 6px; /* off-scale, 132:302 */
+}
+
+/* ---------- Tab bar (109:23) ---------- */
+.tab-bar {
+  --tab-bar-home-indicator: 34px; /* 109:23 */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding-bottom: var(--tab-bar-home-indicator);
+  border-top: 1px solid var(--tab-bar-border);
+  background: var(--tab-bar);
+}
+.tab-bar__tabs {
+  display: flex;
+  padding: 0 var(--space-8);
+}
+.tab {
+  display: flex;
+  flex: 0 0 96px;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tab-idle);
+  cursor: pointer;
+}
+.tab:first-child {
+  flex: 1 1 0;
+}
+.tab[aria-current="page"] {
+  color: var(--tab-active);
+}
+
+/* Height of the Tab bar (64 + 34 + 1 border) and of the Details Bottom bar
+   (1 + 12 + 48 + 34), for placing snackbars 16 above them. */
+.phone {
+  --tab-bar-height: 99px;
+  --bottom-bar-height: 95px;
+  --safe-area-bottom: 34px;
+}
+
+/* ---------- App bar (156:613) ---------- */
+.app-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-16) 0;
+  background: transparent; /* Figma app bar has no fill; lets the Details hero wash run to the top */
+}
+.app-bar__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app-bar__actions {
+  display: flex;
+}
+
+/* ---------- Book details (159:479) ---------- */
+.details-scroll {
+  padding-bottom: calc(var(--bottom-bar-height) + var(--space-16)); /* fix: clears the Bottom bar */
+}
+.details-scroll--no-bar {
+  padding-bottom: calc(var(--safe-area-bottom) + var(--space-24));
+}
+/* While a snackbar shows above the safe area (E2), the list gets room for it
+   so the last control can scroll clear of it: safe area + 16 + 52 (2-line
+   snackbar) + 16. Proposal for the UX designer; see the report. */
+.details-scroll--snackbar {
+  --snackbar-2-line-height: 52px; /* 111:137 with a 2-line message */
+  padding-bottom: calc(var(--safe-area-bottom) + var(--space-16) + var(--snackbar-2-line-height) + var(--space-16));
+}
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-8) var(--space-24) 0;
+}
+/* Wash behind the cover (173:3838: 402 x 328 at the top of Hero 159:506, so
+   anchored to the hero top and the cover, which sits space/8 below it — never
+   to the hero's centre, which moves down when D-M adds the chip and the
+   explanation). Figma blurs the cover image, which fades out by the title. A
+   flat colour needs a mask to do the same: fully transparent from 223 px
+   (cover bottom + 15) so the title, author, chip and Change cover always sit
+   on plain bg/page. */
+.hero__wash {
+  --hero-wash-h: 328px;         /* 173:3838 */
+  --hero-wash-fade-in: 59px;    /* preview mask, see above */
+  --hero-wash-solid-end: 164px; /* preview mask */
+  --hero-wash-fade-out: 223px;  /* preview mask: cover bottom (208) + 15 */
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 402px;
+  height: var(--hero-wash-h);
+  transform: translateX(-50%);
+  background: var(--cover-bg);
+  opacity: 0.32;     /* 173:3838 */
+  filter: blur(15px); /* 173:3838 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--hero-wash-fade-in), #000 var(--hero-wash-solid-end), transparent var(--hero-wash-fade-out));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--hero-wash-fade-in), #000 var(--hero-wash-solid-end), transparent var(--hero-wash-fade-out));
+  pointer-events: none;
+}
+.hero__cover {
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 200px;
+  overflow: hidden;
+  border-radius: 3px 10px 10px 3px; /* off-scale, 159:507 */
+  background: var(--cover-bg);
+  box-shadow: var(--shadow-cover-tile);
+}
+.hero__cover .spine {
+  left: 3px;
+  width: 3px;
+  height: 202px;
+  opacity: 0.8;
+  filter: blur(1px);
+}
+.hero__cover .cover-title {
+  top: var(--space-16);
+  left: var(--space-16);
+  right: var(--space-12);
+  font-size: 22px; /* cover art */
+  line-height: 0.95;
+}
+.hero__heading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding-top: var(--space-20);
+  text-align: center;
+}
+.hero__chip {
+  margin-top: var(--space-4); /* 4 gap + 4 = space/8 above the chip */
+}
+.hero__explain {
+  position: relative;
+  max-width: 354px;
+  margin-top: var(--space-8);
+  color: var(--text-muted);
+  text-align: center;
+}
+.hero .text-btn {
+  position: relative;
+}
+.details-section {
+  --details-section-pad-y: 18px; /* off-scale, 159:522 */
+  padding: var(--details-section-pad-y) var(--space-24);
+}
+.details-section--facts {
+  padding-bottom: 0;
+}
+.description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.description dt {
+  color: var(--text-muted);
+}
+.detail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 44px; /* 156:645 */
+  border-bottom: 1px solid var(--border-default);
+}
+.detail-row dt {
+  flex: 1 1 auto;
+  color: var(--text-muted);
+}
+.detail-row dd {
+  color: var(--text-primary);
+  text-align: right;
+}
+.details-remove {
+  padding-top: var(--space-8);
+}
+.bottom-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: var(--space-12) var(--space-24) var(--safe-area-bottom);
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+/* ---------- Empty state (111:141) ---------- */
+.empty-area {
+  --empty-area-pad-x: 40px;      /* 141:203 */
+  --empty-area-pad-bottom: 150px; /* 141:203, keeps it clear of the Tab bar */
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 var(--empty-area-pad-x) var(--empty-area-pad-bottom);
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  text-align: center;
+}
+.empty-state__circle {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.empty-state__spacer {
+  height: 14px; /* off-scale, 111:145 */
+}
+.empty-state__message {
+  color: var(--text-muted);
+}
+.empty-state__action {
+  padding-top: var(--space-16);
+}
+
+/* ---------- Scrims ---------- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.scrim--dialog { background: var(--scrim-dialog); }
+.scrim--sheet { background: var(--scrim-sheet); }
+
+/* ---------- Bottom sheet (111:68) + Sheet header (111:60) ---------- */
+.sheet {
+  --sheet-pad-top: 10px;   /* 111:68 */
+  --sheet-gap: 6px;        /* 111:68 */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sheet-gap);
+  max-height: calc(100% - var(--space-48));
+  padding: var(--sheet-pad-top) 0 var(--safe-area-bottom);
+  border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+  background: var(--bg-surface);
+}
+.sheet__handle {
+  flex: none;
+  width: 36px;
+  height: 5px;
+  border-radius: 3px; /* as drawn, 111:69 */
+  background: var(--border-strong);
+}
+.sheet-header {
+  --sheet-header-pad-y: 6px;   /* 111:60 */
+  --sheet-header-pad-end: 12px; /* 111:60 */
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--sheet-header-pad-y) var(--sheet-header-pad-end) var(--sheet-header-pad-y) var(--space-24);
+}
+.sheet-header__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sheet__content {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* ---------- List row (109:58) ---------- */
+.list-row {
+  --list-row-pad-y: 8px; /* 109:46 */
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--list-row-pad-y) var(--space-24);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.list-row .icon {
+  color: var(--text-muted);
+}
+.list-row--danger,
+.list-row--danger .icon {
+  color: var(--danger-text);
+}
+
+/* ---------- Dialog (111:135) ---------- */
+.dialog-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-24) var(--space-20);
+}
+.dialog {
+  --dialog-pad: 16px;    /* Actions=Row draws 16, unbound (111:100; open question Q5) */
+  --dialog-gap: 10px;    /* off-scale, 111:100 */
+  --dialog-actions-pad-top: 12px; /* unbound, 111:103 */
+  --dialog-actions-gap: 8px;      /* unbound, 111:103 */
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-gap);
+  width: 100%;
+  max-width: 640px;
+  max-height: 100%;
+  padding: var(--dialog-pad);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-dialog);
+}
+.dialog--stacked {
+  --dialog-pad: var(--space-24);   /* 111:114 */
+  --dialog-actions-gap: 16px;      /* unbound, 111:117 */
+}
+.dialog__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-gap);
+  min-height: 0;
+  overflow: auto;
+}
+.dialog__title {
+  color: var(--text-primary);
+}
+.dialog__body {
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+}
+.dialog__body p + p {
+  margin-top: var(--space-12); /* P4: paragraphs space/12 apart */
+}
+.dialog__actions {
+  display: flex;
+  flex: none;
+  gap: var(--dialog-actions-gap);
+  padding-top: var(--dialog-actions-pad-top);
+}
+.dialog__actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.dialog--stacked .dialog__actions {
+  flex-direction: column;
+}
+.dialog--stacked .dialog__actions .btn {
+  flex: none;
+  width: 100%;
+}
+/* proposed — approved for preview (P3: Show divider, on when content scrolls) */
+.dialog--divider .dialog__actions {
+  margin-inline: calc(-1 * var(--dialog-pad));
+  padding-inline: var(--dialog-pad);
+  border-top: 1px solid var(--dialog-divider);
+}
+
+/* ---------- Snackbar (111:137) ---------- */
+.snackbar {
+  --snackbar-pad: 4px 8px 4px 16px; /* unbound, 111:137 */
+  position: absolute;
+  left: var(--space-16);
+  right: var(--space-16);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 48px;
+  padding: var(--snackbar-pad);
+  border-radius: var(--radius-lg);
+  background: var(--inverse-bg);
+  color: var(--inverse-text);
+  box-shadow: var(--shadow-floating);
+}
+.snackbar__message {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* UX: at most 2 lines, then "…" */
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.snackbar--above-tabs { bottom: calc(var(--tab-bar-height) + var(--space-16)); }
+.snackbar--above-bar { bottom: calc(var(--bottom-bar-height) + var(--space-16)); }
+.snackbar--above-safe-area { bottom: calc(var(--safe-area-bottom) + var(--space-16)); }
+
+/* ---------- Index page ---------- */
+.index {
+  max-width: 860px;
+  padding: var(--space-32) var(--space-24) var(--space-48);
+}
+.index__group + .index__group {
+  margin-top: var(--space-32);
+}
+.index__group h2 {
+  margin-bottom: var(--space-12);
+}
+.index__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.index__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: var(--size-tap-target);
+  padding: var(--space-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.index__card:hover {
+  border-color: var(--border-strong);
+}
+.index__card span:first-child {
+  color: var(--accent-text);
+}

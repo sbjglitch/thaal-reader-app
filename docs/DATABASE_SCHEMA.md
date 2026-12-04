@@ -65,6 +65,12 @@ and iOS through the same Flutter/Dart implementation.
 
   `collection_books`                  Many-to-many relationship between
                                       collections and books
+
+  `quotes`                            Passages saved from books (version
+                                      3)
+
+  `vocabulary_words`                  Words saved from the dictionary,
+                                      with their meanings (version 4)
   -----------------------------------------------------------------------
 
 The MVP does not require a separate reading-session/history table.
@@ -82,6 +88,10 @@ books
   ├── 1 : N ── bookmarks
   │
   ├── 1 : N ── highlights
+  │
+  ├── 1 : N ── quotes
+  │
+  ├── 1 : N ── vocabulary_words  (optional; kept when the book goes)
   │
   └── N : M ── collections
                  │
@@ -199,11 +209,21 @@ publication file.
                                                              metadata not
                                                              represented by
                                                              columns
+
+  `pdf_dark_style`    TEXT                                No `invert` or
+                                                             `keepColors`;
+                                                             default
+                                                             `invert`. How a
+                                                             PDF looks in the
+                                                             dark PDF theme
+                                                             (version 2)
   ---------------------------------------------------------------------------
 
 **Constraints** - `title` must not be empty after trimming. - `format`
 must be one of `epub`, `pdf`. - `reading_status` must be one of
-`unread`, `reading`, `finished`. - `file_size_bytes` must be positive. -
+`unread`, `reading`, `finished`. - `pdf_dark_style` must be one of
+`invert`, `keepColors` (a column CHECK, because the column was added by
+`ALTER TABLE`). - `file_size_bytes` must be positive. -
 `file_checksum` must contain a SHA-256 digest. - `file_path` must be a
 relative path and must not contain path traversal segments. -
 `file_path` should be unique while a publication is in the library. -
@@ -361,6 +381,65 @@ books.
 Deleting a collection cascades to its join rows. - Deleting a book
 cascades to its join rows. - A book can belong to multiple collections.
 
+## 5.7 `quotes`
+
+Passages the user saved from a book to read again (schema version 3).
+A quote is not marked in the book's text; highlights stay separate.
+
+  Column           Type        Null? Constraints / notes
+  ---------------- --------- ------- ------------------------------
+  `id`             TEXT           No Primary key; UUID
+  `book_id`        TEXT           No FK to `books.id`, cascade
+  `locator_json`   TEXT           No Serialized location; CHECK
+                                     `json_valid`
+  `text`           TEXT           No The selected text, trimmed;
+                                     CHECK not blank
+  `created_at`     INTEGER        No UTC epoch milliseconds
+  `updated_at`     INTEGER        No UTC epoch milliseconds
+
+**Rules** - Store the complete locator, as for bookmarks. - `text` is
+private reading content and is never logged. - The same passage may be
+saved more than once. - Deleting a book cascades to its quotes. -
+Quotes are listed newest first in the Saved tab.
+
+## 5.8 `vocabulary_words`
+
+Words the user saved from the dictionary look-up, with every meaning the
+dictionary gave (schema version 4). A word outlives the book it was
+found in.
+
+  Column           Type        Null? Constraints / notes
+  ---------------- --------- ------- ------------------------------
+  `id`             TEXT           No Primary key; UUID
+  `word`           TEXT           No As printed in the dictionary
+                                     ("London", "run"); CHECK not
+                                     blank
+  `word_key`       TEXT           No `lower(trim(word))`; UNIQUE;
+                                     CHECK it matches `word`
+  `meanings_json`  TEXT           No JSON array; CHECK `json_valid`
+                                     and an array
+  `sentence`       TEXT          Yes The sentence the word was
+                                     selected in
+  `book_id`        TEXT          Yes FK to `books.id`, ON DELETE
+                                     SET NULL
+  `book_title`     TEXT          Yes The book's title when saved
+  `locator_json`   TEXT          Yes Where it was selected; CHECK
+                                     `json_valid` when present
+  `created_at`     INTEGER        No UTC epoch milliseconds
+  `updated_at`     INTEGER        No UTC epoch milliseconds
+
+Each element of `meanings_json` is an object: `class` (`noun`, `verb`,
+`adjective` or `adverb`), `definition`, and optionally `example` and
+`synonyms` (an array of strings), most common meaning first. Readers
+skip elements they do not understand rather than failing.
+
+**Rules** - One entry per word, whatever its case: saving a word that is
+already saved is refused (the look-up sheet shows it as saved). -
+Removing a book sets `book_id` to NULL; `book_title` keeps the word's
+source readable, and `locator_json` is no longer used. - `word` and
+`sentence` are private reading content and are never logged. - Words
+are listed newest first in the Saved tab.
+
 ## 6. Indexes
 
 Create indexes for common library and relationship queries.
@@ -385,6 +464,14 @@ Create indexes for common library and relationship queries.
   `idx_bookmarks_book_created`    `book_id`, `created_at` Book's bookmarks
 
   `idx_highlights_book_created`   `book_id`, `created_at` Book's highlights
+
+  `idx_quotes_book_created`       `book_id`, `created_at` Book's quotes
+
+  `idx_quotes_created`            `created_at`            All quotes, newest
+                                                          first
+
+  `idx_vocabulary_created`        `created_at`            All saved words,
+                                                          newest first
 
   `idx_collection_books_book`     `book_id`               Find collections
                                                           containing a book
@@ -413,7 +500,9 @@ Enable SQLite foreign-key enforcement for every database connection.
   Parent deletion                     Child behavior
   ----------------------------------- -----------------------------------
   Delete a book                       Delete its progress, bookmarks,
-                                      highlights, and collection links
+                                      highlights, quotes and collection
+                                      links; keep its saved words, with
+                                      `book_id` set to NULL
 
   Delete a collection                 Delete its collection links; keep
                                       books
@@ -643,6 +732,25 @@ MigrationStrategy get migration => MigrationStrategy(
 Do not add empty migration branches for future versions. Add a migration
 only when the schema actually changes.
 
+### Version 2 (12 Nov 2026)
+
+Adds `books.pdf_dark_style` (TEXT NOT NULL DEFAULT `'invert'`, CHECK
+`IN ('invert', 'keepColors')`) with `ALTER TABLE ... ADD COLUMN`, so
+every existing book gets `invert`. Nothing else changes and no data is
+rewritten. Setting it does not change `updated_at`: it is a reading
+setting, not a library edit.
+
+### Version 3 (28 Nov 2026)
+
+Adds the `quotes` table (§5.7) and its two indexes with `CREATE TABLE`
+and `CREATE INDEX`. No existing table or row changes.
+
+### Version 4 (28 Nov 2026)
+
+Adds the `vocabulary_words` table (§5.8) and `idx_vocabulary_created`
+with `CREATE TABLE` and `CREATE INDEX`. The unique `word_key` has its
+own automatic index. No existing table or row changes.
+
 ### Schema snapshots
 
 Each released schema version is exported to `drift_schemas/` (for example
@@ -654,7 +762,16 @@ dart run drift_dev schema dump lib/data/database/app_database.dart drift_schemas
 ```
 
 Migration tests for version *n* start from the snapshot of each earlier
-version. Version 1 has no earlier version, so no migration test exists yet.
+version. Test helpers are generated from the snapshots with:
+
+``` bash
+dart run drift_dev schema generate drift_schemas/ test/data/database/generated_migrations/
+```
+
+`test/data/database/migration_test.dart` migrates version 1, 2 and 3
+databases to the current version, checks the result matches a freshly
+created schema, and checks that existing rows keep their data (and, for
+version 2, get the new column's default).
 
 ## 11. Backup and restore mapping
 
@@ -675,6 +792,11 @@ database schema maps to the archive as follows:
   `collections`                       Always
 
   `collection_books`                  Always
+
+  `quotes`                            Not yet; planned (see
+                                      `IMPLEMENTATION_PLAN.md`)
+
+  `vocabulary_words`                  Not yet; planned with quotes
 
   Publication files                   Full backup only
 
@@ -717,9 +839,12 @@ match the stored publication file.
 Suggested reconciliation: 1. On startup or library maintenance,
 enumerate known book files. 2. Compare known paths with database
 records. 3. Report missing files and offer a remove/relink recovery
-path. 4. Clean abandoned staging files only after a safe age threshold
-and confirmation rules. 5. Do not automatically delete unknown files
-that may be in-progress imports or backups.
+path. 4. At startup, before any operation can run, delete everything in
+`staging/`: nothing references it, so each entry is left over from an
+interrupted operation. (Changed 8 Nov 2026 from a one-hour age
+threshold, which kept large leftovers, such as a 320 MB partial import,
+until a later launch.) 5. Do not automatically delete unknown files
+outside `staging/` that may be in-progress imports or backups.
 
 ## 13. Testing requirements
 

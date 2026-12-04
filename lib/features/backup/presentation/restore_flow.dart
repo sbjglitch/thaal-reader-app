@@ -85,14 +85,14 @@ class _RejectedDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final message = switch (reason) {
-      RestoreRejection.notBackup => 'This file is not a Thaal backup.',
+      RestoreRejection.notBackup => 'This file is not a Reado backup.',
       RestoreRejection.unsupportedVersion =>
-        'This backup was made by a newer version of Thaal. Update the app '
+        'This backup was made by a newer version of Reado. Update the app '
             'to restore it.',
       RestoreRejection.damaged =>
         'This backup is damaged: its contents do not match their checksums.',
       RestoreRejection.tooLarge =>
-        'This backup is larger than Thaal can restore.',
+        'This backup is larger than Reado can restore.',
       RestoreRejection.unreadable => 'The backup file could not be read.',
     };
     return AlertDialog(

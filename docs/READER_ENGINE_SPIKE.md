@@ -185,6 +185,43 @@ Android results: Nothing A059 / Android 16, debug build, 7 Nov 2026.
     plugin debug logging.
 17. `ReadiumException.message` is technical ("An error occurred while
     attempting to decode the content."); map codes to app-owned user messages.
+18. **PDF pages can be recoloured from Flutter** (Android emulator, 12 Nov
+    2026). The engine's view is created with `initSurfaceAndroidView`, and a
+    `ColorFiltered` around it applies: an inverting matrix turned the page
+    white-on-black, held across page turns and a background/foreground
+    switch, and the reader controls drew normally over it. The engine's
+    grey surround is filtered too. Text and pictures cannot be told apart
+    on a rendered page, so the only picture-friendly option is a matrix
+    that inverts and then rotates hues by 180°: an orange picture stays
+    orange, but its light and dark parts swap. Not yet checked on a
+    physical device or iOS (deferred).
+19. **Custom page transitions are possible only as an overlay** (Android
+    emulator, debug build, 12 Nov 2026). `goForward`/`goBackward` ignore
+    their `animated` argument (the widget never passes it to the native
+    side), so the engine always plays its own slide and has no API for
+    following a finger. `RepaintBoundary.toImage` around the engine view
+    captures the real page, filters included: 1080×1925 in 10–470 ms,
+    mostly under 150 ms. After `goForward` the new page appeared and the
+    position event arrived about 1–3 s later on the emulator, but sampling
+    in a debug build was too coarse to time the engine's settle reliably.
+    A custom transition therefore has to capture the current page, cover
+    the view with that picture, turn the page underneath, and animate the
+    picture away to reveal the live view. Built this way in phase E1
+    and checked on the emulator: EPUB and PDF swipes, edge taps and the
+    bottom-bar arrows turn with the app's slide; long-press selection
+    and middle taps still reach the engine. From the turn request to
+    the new position (debug build, emulator): PDF 320--720 ms, EPUB
+    92--2,300 ms. The short 92 ms came right after opening, when an
+    earlier position report can end the wait before the engine has
+    finished. The delay must be measured on a physical device before
+    the page follows the finger (phase E3). Phase E3 found that the
+    position event arrives before the engine's own slide has finished
+    (on the emulator it went on for about 1.5--2.7 s for EPUB and
+    0.3--0.7 s for PDF), so revealing the live view on the event alone
+    showed two pages overlapping. The app now waits until tiny
+    snapshots of the view stop changing (at most 1.5 s) before showing
+    it. The phone measurement was skipped at the user's request (12 Nov
+    2026) and is still to do.
 
 ## 8. Decision
 

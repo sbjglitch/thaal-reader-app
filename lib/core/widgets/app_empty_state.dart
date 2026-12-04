@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_color_tokens.dart';
 import '../../app/theme/app_spacing_tokens.dart';
+import 'readable_width.dart';
 
 /// Centred explanation of missing content, with at most one next action
 /// (UI/UX spec §11: "Explain what is missing and provide one clear next
@@ -28,25 +29,29 @@ class AppEmptyState extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.space32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Icon(icon, size: 40, color: colors.textTertiary),
-            ),
-            const SizedBox(height: AppSpacing.space16),
-            Text(title, style: text.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.space8),
-            Text(
-              message,
-              style: text.bodyMedium?.copyWith(color: colors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            if (action case final action?) ...[
-              const SizedBox(height: AppSpacing.space24),
-              action,
+        // Long messages stay readable on wide screens.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: ReadableWidth.maxWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(icon, size: 40, color: colors.textTertiary),
+              ),
+              const SizedBox(height: AppSpacing.space16),
+              Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.space8),
+              Text(
+                message,
+                style: text.bodyMedium?.copyWith(color: colors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+              if (action case final action?) ...[
+                const SizedBox(height: AppSpacing.space24),
+                action,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

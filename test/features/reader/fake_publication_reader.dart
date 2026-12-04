@@ -20,6 +20,9 @@ class FakePublicationReader implements PublicationReader {
   final applied = <ReaderAppearance>[];
   final visited = <LocatorEnvelope>[];
   bool acceptAppearance = true;
+
+  @override
+  bool supportsPdfPageFit = true;
   PublicationFormat? _format;
 
   /// Every set passed to [showHighlights], latest last.
@@ -48,13 +51,21 @@ class FakePublicationReader implements PublicationReader {
     return OpenedPublication(title: 'Declared', toc: toc);
   }
 
+  /// The reader's controls switch, as the engine view would toggle it on a
+  /// tap in the middle of the page.
+  ValueNotifier<bool>? controls;
+  ValueNotifier<bool>? selecting;
+
   @override
   Widget buildView({
     LocatorEnvelope? initialLocator,
     required ValueNotifier<bool> controlsVisible,
+    ValueNotifier<bool>? selecting,
     required Widget loading,
   }) {
     builtWith = initialLocator;
+    controls = controlsVisible;
+    this.selecting = selecting;
     return const SizedBox.expand(key: Key('engine-view'));
   }
 
@@ -82,6 +93,57 @@ class FakePublicationReader implements PublicationReader {
   Future<bool> goToLocator(LocatorEnvelope locator) async {
     calls.add('locator');
     visited.add(locator);
+    return true;
+  }
+
+  bool progressionJump = true;
+  int? pages;
+  final jumps = <double>[];
+
+  @override
+  bool get supportsProgressionJump => _open && progressionJump;
+
+  int? locations;
+
+  @override
+  int? get locationCount =>
+      _open && _format == PublicationFormat.epub ? locations : null;
+
+  @override
+  int? get pageCount =>
+      _open && _format == PublicationFormat.pdf ? pages : null;
+
+  @override
+  Future<bool> goToProgression(double progression) async {
+    calls.add('progression');
+    jumps.add(progression);
+    return progressionJump;
+  }
+
+  /// Results for the next searches; a [ReaderFailure] here is thrown.
+  Object searchOutcome = const <ReaderSearchResult>[];
+
+  /// When set, searches wait for it, to test overlapping searches.
+  Completer<void>? searchGate;
+  final searches = <String>[];
+  final searchMarks = <LocatorEnvelope?>[];
+
+  @override
+  bool get supportsSearch => _open && _format == PublicationFormat.epub;
+
+  @override
+  Future<List<ReaderSearchResult>> search(String query) async {
+    calls.add('search');
+    searches.add(query);
+    final outcome = searchOutcome;
+    await searchGate?.future;
+    if (outcome is ReaderFailure) throw outcome;
+    return outcome as List<ReaderSearchResult>;
+  }
+
+  @override
+  Future<bool> showSearchMatch(LocatorEnvelope? locator) async {
+    searchMarks.add(locator);
     return true;
   }
 

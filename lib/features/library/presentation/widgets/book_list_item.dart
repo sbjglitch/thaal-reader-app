@@ -32,25 +32,27 @@ class BookListItem extends StatelessWidget {
 
     final status = bookStatusLine(item, colors);
 
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onMore,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenEdge,
-          AppSpacing.space12,
-          AppSpacing.space4,
-          AppSpacing.space12,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: MergeSemantics(
+    // The row's tap and its text are one item for screen readers; the
+    // overflow button is another.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: MergeSemantics(
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onMore,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenEdge,
+                  AppSpacing.space12,
+                  0,
+                  AppSpacing.space12,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BookCover(format: book.format, file: item.coverFile),
+                    BookCover(book: book, file: item.coverFile),
                     const SizedBox(width: AppSpacing.space16),
                     Expanded(
                       child: Column(
@@ -80,14 +82,20 @@ class BookListItem extends StatelessWidget {
                 ),
               ),
             ),
-            IconButton(
-              tooltip: 'More actions for ${book.title}',
-              icon: const Icon(Icons.more_vert),
-              onPressed: onMore,
-            ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.space12,
+            right: AppSpacing.space4,
+          ),
+          child: IconButton(
+            tooltip: 'More actions for ${book.title}',
+            icon: const Icon(Icons.more_vert),
+            onPressed: onMore,
+          ),
+        ),
+      ],
     );
   }
 }

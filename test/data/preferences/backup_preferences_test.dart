@@ -16,9 +16,28 @@ void main() {
       ReaderPreferencesStore.epubLayoutKey,
       ReaderPreferencesStore.pdfLayoutKey,
       ReaderPreferencesStore.pdfFitKey,
+      ReaderPreferencesStore.pdfThemeKey,
+      ReaderPreferencesStore.pdfCropMarginsKey,
+      ReaderPreferencesStore.pageMarginsKey,
+      ReaderPreferencesStore.verticalMarginsKey,
+      ReaderPreferencesStore.textAlignmentKey,
+      ReaderPreferencesStore.fontFaceKey,
+      ReaderPreferencesStore.pageTurnKey,
       LibraryViewController.layoutKey,
       LibraryViewController.sortKey,
     });
+  });
+
+  test('brightness is not backed up: it suits one device', () {
+    expect(
+      BackupPreferences.allowlist.keys,
+      isNot(
+        anyOf(
+          contains(ReaderPreferencesStore.brightnessFollowsSystemKey),
+          contains(ReaderPreferencesStore.brightnessLevelKey),
+        ),
+      ),
+    );
   });
 
   test('allowed values match the enums they store', () {
@@ -29,9 +48,45 @@ void main() {
       ReaderPreferencesStore.epubLayoutKey: names(PageLayout.values),
       ReaderPreferencesStore.pdfLayoutKey: names(PageLayout.values),
       ReaderPreferencesStore.pdfFitKey: names(PdfPageFit.values),
+      ReaderPreferencesStore.pdfThemeKey: names(PdfTheme.values),
+      ReaderPreferencesStore.textAlignmentKey: names(TextAlignment.values),
+      ReaderPreferencesStore.fontFaceKey: names(FontFace.values),
+      ReaderPreferencesStore.pageTurnKey: names(PageTurnStyle.values),
       LibraryViewController.layoutKey: names(LibraryLayout.values),
       LibraryViewController.sortKey: names(LibrarySort.values),
     });
+  });
+
+  test('number ranges match the preference limits', () {
+    expect(BackupPreferences.allowedRanges, {
+      ReaderPreferencesStore.fontScaleKey: (
+        ReaderPreferences.minFontScale,
+        ReaderPreferences.maxFontScale,
+      ),
+      ReaderPreferencesStore.pageMarginsKey: (
+        ReaderPreferences.minPageMargins,
+        ReaderPreferences.maxPageMargins,
+      ),
+      ReaderPreferencesStore.verticalMarginsKey: (
+        ReaderPreferences.minVerticalMargins,
+        ReaderPreferences.maxVerticalMargins,
+      ),
+    });
+    expect(
+      BackupPreferences.validValue(
+        ReaderPreferencesStore.verticalMarginsKey,
+        24,
+      ),
+      24.0,
+    );
+    expect(
+      BackupPreferences.validValue(ReaderPreferencesStore.pageMarginsKey, 2),
+      2.0,
+    );
+    expect(
+      BackupPreferences.validValue(ReaderPreferencesStore.pageMarginsKey, 0.1),
+      isNull,
+    );
   });
 
   test('applies only allowlisted, valid values', () async {
@@ -52,5 +107,16 @@ void main() {
     expect(prefs.getString('library.sort'), 'title');
     expect(prefs.get('other.key'), isNull);
     expect(BackupPreferences.validValue('reader.epub.fontScale', 9.0), isNull);
+  });
+
+  test('yes-or-no settings take only true or false', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final key = ReaderPreferencesStore.pdfCropMarginsKey;
+    expect(BackupPreferences.validValue(key, 'false'), isNull);
+    expect(BackupPreferences.validValue(key, 0), isNull);
+    expect(await prefs.applyBackupPreferences({key: false}), 1);
+    expect(prefs.getBool(key), isFalse);
+    expect(BackupPreferences.read(prefs), {key: false});
   });
 }

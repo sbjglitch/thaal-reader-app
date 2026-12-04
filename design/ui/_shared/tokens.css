@@ -1,0 +1,246 @@
+/*
+ * Reado design tokens for the HTML previews.
+ *
+ * Source: Figma file evLCRS3UEMsBHEVqAMKoX4, live variables and styles read on
+ * 2026-12-03 (Foundations 102:2, components on 107:8, screens on 141:2; Dark
+ * values from the review frame 111:263, Reader modes from 135:487/545/603).
+ * Names follow the Figma variable path: "bg/page" becomes --bg-page,
+ * "space/16" becomes --space-16, "Shadow/Dialog" becomes --shadow-dialog.
+ *
+ * Light and Dark: each colour token is declared once, as
+ * light-dark(<Light value>, <Dark value>), so the Dark values have a single
+ * source. Which value applies follows `color-scheme`:
+ *   - no data-theme            → follows prefers-color-scheme (light dark)
+ *   - [data-theme="dark"]      → Dark
+ *   - [data-theme="light"]     → Light
+ * Reader colours have their own modes: [data-reader="light|sepia|dark"].
+ *
+ * This file is shared by every preview. Add to it; never fork it per screen.
+ * Never change an existing value here without the matching Figma change,
+ * unless a user decision is recorded next to it.
+ */
+
+:root {
+  color-scheme: light dark;
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root {
+  /* ---------- Color collection: light-dark(Light, Dark) ---------- */
+  --bg-page: light-dark(#ffffff, #000000);
+  --bg-surface: light-dark(#ffffff, #26262b);
+  --bg-soft: light-dark(#f4f4f6, #2a2a30);
+
+  --text-primary: light-dark(#111113, #ededef);
+  --text-muted: light-dark(#6e6e78, #a0a0ab);
+  --text-on-accent: light-dark(#ffffff, #ffffff);
+
+  --accent-brand: light-dark(#f97316, #f97316);
+  /* Light: decided by user 2026-12-03; Figma variable still #EA580C until the user updates it. */
+  --accent-fill: light-dark(#c2410c, #c2410c);
+  --accent-text: light-dark(#c2410c, #f97316);
+  --accent-soft: light-dark(#fff4ec, #431407);
+
+  --border-default: light-dark(#ececef, #2a2a30);
+  --border-strong: light-dark(#c4c4cc, #3a3a40);
+
+  --control-selected: light-dark(#ffffff, #3a3a40); /* control/selected (Segmented control 108:12) */
+
+  --danger-fill: light-dark(#b91c1c, #b91c1c);
+  --danger-text: light-dark(#b91c1c, #f87171);
+  --danger-soft: light-dark(#fef2f2, #450a0a);
+
+  --success-text: light-dark(#15803d, #4ade80);
+  --success-soft: light-dark(#ecfdf3, #052e16);
+
+  --tab-bar: light-dark(#f9f7fa, #1a1a1d);
+  --tab-bar-border: light-dark(#e6e5eb, #2a2a30);
+  --tab-active: light-dark(#ea580c, #f97316);
+  --tab-idle: light-dark(#6e6e78, #8a8a94);
+
+  --scrim-dialog: light-dark(rgba(17, 17, 19, 0.45), rgba(0, 0, 0, 0.6)); /* #111113 at 45% / #000000 at 60% */
+  --scrim-sheet: light-dark(rgba(17, 17, 19, 0.35), rgba(0, 0, 0, 0.5));  /* #111113 at 35% / #000000 at 50% */
+
+  --inverse-bg: light-dark(#111113, #ededef);     /* Snackbar 111:218 Light, 111:325 Dark */
+  --inverse-text: light-dark(#ffffff, #111113);
+  --inverse-accent: light-dark(#f97316, #c2410c);
+
+  --neutral-975: #111113;
+
+  --highlight-yellow: #facc15;
+  --highlight-green: #4ade80;
+  --highlight-blue: #60a5fa;
+  --highlight-pink: #f472b6;
+
+  /* ---------- Spacing ---------- */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --size-tap-target: 48px;
+
+  /* ---------- Radius ---------- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-full: 999px;
+
+  /* ---------- Effect styles ---------- */
+  --shadow-card: 0 1px 2px 0 rgba(17, 17, 19, 0.04);
+  --shadow-cover: 0 1px 2px 0 rgba(0, 0, 0, 0.25), 0 2px 5px 1px rgba(0, 0, 0, 0.13);
+  --shadow-cover-tile: 0 6px 10px 4px rgba(0, 0, 0, 0.15), 0 2px 3px 0 rgba(0, 0, 0, 0.3);
+  --shadow-floating: 0 6px 16px 0 rgba(17, 17, 19, 0.18);
+  --shadow-dialog: 0 20px 48px 0 rgba(17, 17, 19, 0.1);
+  --shadow-page: 0 0 0 1px rgba(17, 17, 19, 0.16), 0 6px 18px 0 rgba(17, 17, 19, 0.14); /* #11111329, #11111324 */
+  --shadow-fab: 0 8px 20px 0 rgba(194, 65, 12, 0.35);                                    /* #C2410C59 */
+
+  /* ---------- Text styles ----------
+     Each style is size / line height / weight / tracking.
+     base.css multiplies size and line height by --font-scale, so a frame can
+     preview system text scaling (130%, 200%). */
+  --font-ui: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-reading: "Literata", Georgia, "Times New Roman", serif;
+  --font-scale: 1;
+
+  --ui-display-size: 40px;           /* UI/Display */
+  --ui-display-line: 44px;
+  --ui-display-weight: 600;
+  --ui-display-tracking: -0.03em;
+
+  --ui-title-md-size: 28px;          /* UI/Title/md */
+  --ui-title-md-line: 34px;
+  --ui-title-md-weight: 700;
+  --ui-title-md-tracking: -0.02em;
+
+  --ui-heading-heading-size: 20px;   /* UI/heading/Heading */
+  --ui-heading-heading-line: 26px;
+  --ui-heading-heading-weight: 700;
+  --ui-heading-heading-tracking: -0.01em;
+
+  --ui-heading-sm-size: 18px;        /* UI/heading/sm */
+  --ui-heading-sm-line: 26px;
+  --ui-heading-sm-weight: 700;
+  --ui-heading-sm-tracking: -0.01em;
+
+  --ui-body-body-large-size: 18px;   /* UI/Body/Body Large */
+  --ui-body-body-large-line: 23px;
+  --ui-body-body-large-weight: 400;
+
+  --ui-body-body-size: 16px;         /* UI/Body/Body */
+  --ui-body-body-line: 22px;
+  --ui-body-body-weight: 400;
+
+  --ui-body-md-size: 16px;           /* UI/Body/md */
+  --ui-body-md-line: 22px;
+  --ui-body-md-weight: 500;
+
+  --ui-body-body-strong-size: 16px;  /* UI/Body/Body Strong */
+  --ui-body-body-strong-line: 22px;
+  --ui-body-body-strong-weight: 600;
+
+  --ui-button-size: 15px;            /* UI/Button */
+  --ui-button-line: 20px;
+  --ui-button-weight: 600;
+
+  --ui-label-size: 14px;             /* UI/Label */
+  --ui-label-line: 20px;
+  --ui-label-weight: 500;
+
+  --ui-caption-size: 14px;           /* UI/Caption */
+  --ui-caption-line: 20px;
+  --ui-caption-weight: 400;
+
+  --ui-caption-small-size: 12px;     /* UI/Caption Small */
+  --ui-caption-small-line: 16px;
+  --ui-caption-small-weight: 400;
+
+  --ui-caption-small-strong-size: 12px;  /* UI/Caption Small Strong */
+  --ui-caption-small-strong-line: 16px;
+  --ui-caption-small-strong-weight: 600;
+
+  --ui-tab-size: 11px;               /* UI/Tab */
+  --ui-tab-line: 14px;
+  --ui-tab-weight: 500;
+
+  --reading-body-size: 18px;         /* Reading/Body */
+  --reading-body-line: 28px;
+  --reading-quote-size: 22px;        /* Reading/Quote */
+  --reading-quote-line: 32px;
+  --reading-word-size: 32px;         /* Reading/Word */
+  --reading-word-line: 38px;
+  --reading-card-title-size: 20px;   /* Reading/Card Title */
+  --reading-card-title-line: 26px;
+  --reading-card-quote-size: 17px;   /* Reading/Card Quote */
+  --reading-card-quote-line: 24px;
+  --reading-card-word-size: 24px;    /* Reading/Card Word */
+  --reading-card-word-line: 30px;
+
+  /* ---------- Component tokens: proposals ----------
+     Approved by the user for the previews on 2026-12-03, not yet in Figma.
+     They reuse existing colour roles; no new colour values. */
+  --status-chip-danger-bg: var(--danger-soft);       /* proposed — approved for preview (P1: Status chip Tone=Danger) */
+  --status-chip-danger-text: var(--danger-text);     /* proposed — approved for preview (P1: Status chip Tone=Danger) */
+  --book-grid-tile-missing-meta: var(--danger-text); /* proposed — approved for preview (P2: Book grid tile State=File missing) */
+  --dialog-divider: var(--border-strong);            /* proposed — approved for preview (P3: Dialog Show divider; border/strong per design-system review) */
+
+  /* Approved by the user on 2026-12-03 and added to Figma as the effect style
+     Shadow/Reader Card. Page cards in Reader — Controls shown 225:1831. */
+  --shadow-reader-card: 0 16px 32px 0 rgba(17, 17, 19, 0.05); /* #1111130D */
+
+  /* proposed — the user's book thumbnail design 225:2022 (2026-12-04), drawn
+     with raw shadows there and not yet a Figma effect style. Book grid tile
+     covers. */
+  --shadow-book-thumbnail: -2px 2px 10px 1px rgba(0, 0, 0, 0.3), 0 23px 24.7px -8px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------- Reader collection ---------- */
+:root,
+[data-reader="light"] {
+  --reader-page: #ffffff;
+  --reader-chrome: #ffffff;
+  --reader-control: #f4f4f6;
+  --reader-text: #111113;
+  --reader-muted: #6e6e78;
+  --reader-accent: #c2410c;
+  --reader-border: #ececef;
+  /* reader/backdrop: approved by the user on 2026-12-03 and added to the
+     Figma Reader collection. Top of the background behind the page cards
+     (Reader — Controls shown 225:1831). Light uses reader/control, Sepia
+     reader/chrome (reader/control would leave reader/muted at 4.38:1), Dark
+     black so the card looks raised, as in Light. */
+  --reader-backdrop: var(--reader-control);
+}
+
+[data-reader="sepia"] {
+  --reader-page: #f5ecd9;
+  --reader-chrome: #eaddc4;
+  --reader-control: #e4d6ba;
+  --reader-text: #3b2f20;
+  --reader-muted: #6f5f49;
+  --reader-accent: #c2410c;
+  --reader-border: #e4d6ba;
+  --reader-backdrop: var(--reader-chrome);
+}
+
+[data-reader="dark"] {
+  --reader-page: #151517;
+  --reader-chrome: #222226;
+  --reader-control: #2a2a30;
+  --reader-text: #e4e4e7;
+  --reader-muted: #9a9aa3;
+  --reader-accent: #f97316;
+  --reader-border: #26262b;
+  --reader-backdrop: #000000; /* user decision 2026-12-03: raised card in Dark */
+}

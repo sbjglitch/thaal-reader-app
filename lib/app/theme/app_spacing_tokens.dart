@@ -11,6 +11,6 @@ abstract final class AppSpacing {
   static const double space40 = 40;
   static const double space48 = 48;
 
-  /// Usual horizontal screen-edge padding (spec: 16–24).
-  static const double screenEdge = space20;
+  /// Usual horizontal screen-edge padding (spec: 16–24; the design uses 16).
+  static const double screenEdge = space16;
 }

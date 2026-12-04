@@ -11,7 +11,9 @@ import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/features/highlights/application/highlights.dart';
 import 'package:thaal/features/highlights/presentation/highlight_widgets.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
+import '../../support/large_text.dart';
 import '../bookmarks/fake_bookmarks.dart' show HrefLocatorInterpreter;
 import 'fake_highlights.dart';
 
@@ -93,6 +95,13 @@ void main() {
     testWidgets('shows the passage and saves colour and note', (tester) async {
       repository.items.add(sampleHighlight('hl-1'));
       await openEditor(tester, 'hl-1');
+      // The note field takes a long press, as text does.
+      await expectAccessible(tester, tapTargetSize: false);
+      // So the colours' own size is checked here.
+      expect(
+        tester.getSize(find.bySemanticsLabel('Yellow')),
+        const Size(48, 48),
+      );
 
       expect(
         find.text('It is a truth universally acknowledged'),
@@ -252,6 +261,34 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(repository.items, hasLength(1));
+    });
+  });
+
+  group('Small phone with large text', () {
+    testWidgets('the editor fits a long passage and note', (tester) async {
+      useSmallPhoneWithLargeText(tester);
+      repository.items.add(
+        sampleHighlight('h1', text: longTitle, note: longTitle),
+      );
+      await openEditor(tester, 'h1');
+      expect(find.text('This highlight no longer exists'), findsNothing);
+    });
+
+    testWidgets('the list fits long passages and notes', (tester) async {
+      useSmallPhoneWithLargeText(tester);
+      repository.items.add(
+        sampleHighlight('h1', text: longTitle, note: longTitle),
+      );
+      await pump(tester, (context) async {
+        await showModalBottomSheet<HighlightEntry>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => const HighlightsSheet(bookId: 'book-1'),
+        );
+      });
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('No highlights in this book'), findsNothing);
     });
   });
 }

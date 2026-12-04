@@ -49,16 +49,18 @@ void main() {
   }
 
   test(
-    'schema version 1 creates the six tables and documented indexes',
+    'schema version 4 creates the eight tables and documented indexes',
     () async {
-      expect(db.schemaVersion, 1);
+      expect(db.schemaVersion, 4);
       expect(await names('table'), [
         'bookmarks',
         'books',
         'collection_books',
         'collections',
         'highlights',
+        'quotes',
         'reading_progress',
+        'vocabulary_words',
       ]);
       expect(await names('index'), [
         'idx_bookmarks_book_created',
@@ -70,6 +72,9 @@ void main() {
         'idx_books_title',
         'idx_collection_books_book',
         'idx_highlights_book_created',
+        'idx_quotes_book_created',
+        'idx_quotes_created',
+        'idx_vocabulary_created',
       ]);
     },
   );
@@ -123,6 +128,21 @@ void main() {
       'INSERT INTO books (id, title, format, file_path, file_size_bytes, '
       'file_checksum, added_at, updated_at) VALUES '
       "('h', 'H', 'epub', 'books/h/p.epub', 1, '$sampleChecksum', 1, 1)",
+    );
+    for (final style in PdfDarkStyle.values) {
+      await insertRawBook({
+        'id': 'd-${style.wireName}',
+        'file_path': 'books/d-${style.wireName}/publication.pdf',
+        'pdf_dark_style': style.wireName,
+      });
+    }
+    await expectLater(
+      insertRawBook({
+        'id': 'd-bad',
+        'file_path': 'books/d-bad/publication.pdf',
+        'pdf_dark_style': 'neon',
+      }),
+      throwsA(isA<Exception>()),
     );
     for (final color in HighlightColor.values) {
       await db.customStatement(

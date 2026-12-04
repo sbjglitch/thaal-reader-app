@@ -13,26 +13,37 @@ import '../../../domain/entities/reader_preferences.dart';
 import '../../../domain/entities/reading_data.dart';
 import '../../../services/reader/publication_reader.dart';
 import '../../highlights/application/highlights.dart';
+import '../../quotes/application/quotes.dart';
 import '../../settings/application/app_theme_controller.dart';
+import '../../vocabulary/application/vocabulary.dart';
 import 'progress_saver.dart';
 import 'reader_preferences_controller.dart';
 
-/// What to open: a book, optionally at a bookmark instead of the saved
-/// reading position.
+/// What to open: a book, optionally at a bookmark, a saved quote or a saved
+/// word instead of the saved reading position.
 final class ReaderRequest {
-  const ReaderRequest(this.bookId, {this.bookmarkId});
+  const ReaderRequest(
+    this.bookId, {
+    this.bookmarkId,
+    this.quoteId,
+    this.wordId,
+  });
 
   final String bookId;
   final String? bookmarkId;
+  final String? quoteId;
+  final String? wordId;
 
   @override
   bool operator ==(Object other) =>
       other is ReaderRequest &&
       other.bookId == bookId &&
-      other.bookmarkId == bookmarkId;
+      other.bookmarkId == bookmarkId &&
+      other.quoteId == quoteId &&
+      other.wordId == wordId;
 
   @override
-  int get hashCode => Object.hash(bookId, bookmarkId);
+  int get hashCode => Object.hash(bookId, bookmarkId, quoteId, wordId);
 }
 
 /// Why the reader cannot show a book.
@@ -59,6 +70,35 @@ final class ReaderUnavailable extends ReaderState {
   final ReaderProblem problem;
 }
 
+/// Text search in the open book. Kept with the session, so closing and
+/// reopening the search sheet shows the last results.
+sealed class ReaderSearch {
+  const ReaderSearch();
+}
+
+final class ReaderSearchIdle extends ReaderSearch {
+  const ReaderSearchIdle();
+}
+
+final class ReaderSearchRunning extends ReaderSearch {
+  const ReaderSearchRunning(this.query);
+
+  final String query;
+}
+
+final class ReaderSearchDone extends ReaderSearch {
+  const ReaderSearchDone(this.query, this.results);
+
+  final String query;
+  final List<ReaderSearchResult> results;
+}
+
+final class ReaderSearchFailed extends ReaderSearch {
+  const ReaderSearchFailed(this.query);
+
+  final String query;
+}
+
 final class ReaderOpen extends ReaderState {
   const ReaderOpen({
     required this.book,
@@ -68,6 +108,11 @@ final class ReaderOpen extends ReaderState {
     this.position,
     this.restoreFailed = false,
     this.supportsHighlights = false,
+    this.supportsProgressionJump = false,
+    this.pageCount,
+    this.locationCount,
+    this.supportsSearch = false,
+    this.search = const ReaderSearchIdle(),
   });
 
   final Book book;
@@ -87,14 +132,37 @@ final class ReaderOpen extends ReaderState {
   /// Text highlights are offered for this publication (EPUB only).
   final bool supportsHighlights;
 
-  ReaderOpen copyWith({bool? ready, ReaderPosition? position}) => ReaderOpen(
-    book: book,
+  /// The scrubber can jump anywhere in this publication.
+  final bool supportsProgressionJump;
+
+  /// Pages of the PDF; null for EPUB or when unknown.
+  final int? pageCount;
+
+  /// Locations in the EPUB; null for PDF or when unknown.
+  final int? locationCount;
+
+  /// Text search is offered for this publication (EPUB only).
+  final bool supportsSearch;
+  final ReaderSearch search;
+
+  ReaderOpen copyWith({
+    Book? book,
+    bool? ready,
+    ReaderPosition? position,
+    ReaderSearch? search,
+  }) => ReaderOpen(
+    book: book ?? this.book,
     toc: toc,
     initialLocator: initialLocator,
     ready: ready ?? this.ready,
     position: position ?? this.position,
     restoreFailed: restoreFailed,
     supportsHighlights: supportsHighlights,
+    supportsProgressionJump: supportsProgressionJump,
+    pageCount: pageCount,
+    locationCount: locationCount,
+    supportsSearch: supportsSearch,
+    search: search ?? this.search,
   );
 }
 
@@ -113,6 +181,27 @@ final class EditHighlightNotice extends ReaderNotice {
 /// A highlight could not be saved; nothing was added.
 final class HighlightSaveFailedNotice extends ReaderNotice {
   const HighlightSaveFailedNotice();
+}
+
+/// Show the dictionary's meaning of the selected [text] (private reading
+/// content: never log it).
+final class LookUpNotice extends ReaderNotice {
+  const LookUpNotice(this.text, {this.source});
+
+  final String text;
+
+  /// Where the text was selected, for saving a word to the vocabulary.
+  final VocabularySource? source;
+}
+
+/// The selected text was saved as a quote.
+final class QuoteSavedNotice extends ReaderNotice {
+  const QuoteSavedNotice();
+}
+
+/// A quote could not be saved; nothing was added.
+final class QuoteSaveFailedNotice extends ReaderNotice {
+  const QuoteSaveFailedNotice();
 }
 
 /// Owns one reader session: opens the book, restores and saves the
@@ -145,6 +234,10 @@ class ReaderController extends Notifier<ReaderState> {
   /// After a failed restore the engine reports the start of the book; that
   /// position must not overwrite the saved one until the reader moves.
   bool _skipNextPosition = false;
+
+  /// Increases with every search, so a slow one cannot overwrite a newer
+  /// one's results.
+  int _searchGeneration = 0;
 
   /// Notices for the screen; see [ReaderNotice].
   Stream<ReaderNotice> get notices => _notices.stream;
@@ -182,7 +275,10 @@ class ReaderController extends Notifier<ReaderState> {
     final size = await storage.fileSize(book.filePath);
     if (size == null || size == 0) return _fail(ReaderProblem.missingFile);
 
-    LocatorEnvelope? initial = await _bookmarkLocator(book.format);
+    LocatorEnvelope? initial =
+        await _bookmarkLocator(book.format) ??
+        await _quoteLocator(book.format) ??
+        await _wordLocator(book.format);
     var restoreFailed = false;
     if (initial == null) {
       try {
@@ -247,6 +343,10 @@ class ReaderController extends Notifier<ReaderState> {
       initialLocator: initial,
       restoreFailed: restoreFailed,
       supportsHighlights: supportsHighlights,
+      supportsProgressionJump: _reader.supportsProgressionJump,
+      pageCount: _reader.pageCount,
+      locationCount: _reader.locationCount,
+      supportsSearch: _reader.supportsSearch,
     );
     if (supportsHighlights) {
       _highlightSubscription = ref
@@ -321,6 +421,81 @@ class ReaderController extends Notifier<ReaderState> {
     return null;
   }
 
+  /// The requested quote's location, or null as for [_bookmarkLocator].
+  Future<LocatorEnvelope?> _quoteLocator(PublicationFormat format) async {
+    final quoteId = request.quoteId;
+    if (quoteId == null) return null;
+    try {
+      final quote = await ref.read(quoteRepositoryProvider).getQuote(quoteId);
+      if (quote != null && quote.bookId == bookId) {
+        return quote.locator.decode(format);
+      }
+    } on AppError catch (error) {
+      _logger.warning('reader.quote_load_failed', error: error);
+    }
+    return null;
+  }
+
+  /// The requested saved word's location, or null as for
+  /// [_bookmarkLocator].
+  Future<LocatorEnvelope?> _wordLocator(PublicationFormat format) async {
+    final wordId = request.wordId;
+    if (wordId == null) return null;
+    try {
+      final word = await ref.read(vocabularyRepositoryProvider).getWord(wordId);
+      if (word != null && word.bookId == bookId) {
+        return word.locator?.decode(format);
+      }
+    } on AppError catch (error) {
+      _logger.warning('reader.word_load_failed', error: error);
+    }
+    return null;
+  }
+
+  Future<void> _saveQuote(ReaderTextActionEvent event) async {
+    final text = event.selectedText?.trim() ?? '';
+    if (text.isEmpty) {
+      if (!_disposed) _notices.add(const QuoteSaveFailedNotice());
+      return;
+    }
+    try {
+      await ref.read(quoteActionsProvider).add(bookId, event.locator, text);
+      if (!_disposed) _notices.add(const QuoteSavedNotice());
+    } on AppError catch (error) {
+      _logger.warning('reader.quote_save_failed', error: error);
+      if (!_disposed) _notices.add(const QuoteSaveFailedNotice());
+    }
+  }
+
+  /// The user chose [action] on [text] selected on PDF page [pageIndex]
+  /// (0-based), as drawn by the app (READER_ENGINE_SPECIFICATION.md §11.7):
+  /// look it up or save it as a quote, placed at that page. Dropped when
+  /// that page is no longer shown. PDF has no highlights.
+  void pdfTextAction(
+    int pageIndex,
+    ReaderTextAction action,
+    String text, {
+    String? sentence,
+  }) {
+    final current = state;
+    if (current is! ReaderOpen ||
+        current.book.format != PublicationFormat.pdf ||
+        (action != ReaderTextAction.lookUp &&
+            action != ReaderTextAction.quote)) {
+      return;
+    }
+    final position = current.position;
+    if (position == null || position.pageNumber != pageIndex + 1) return;
+    _onEvent(
+      ReaderTextActionEvent(
+        action: action,
+        locator: position.locator,
+        selectedText: text,
+        sentence: sentence,
+      ),
+    );
+  }
+
   void _onEvent(ReaderEvent event) {
     final current = state;
     if (current is! ReaderOpen) return;
@@ -341,6 +516,19 @@ class ReaderController extends Notifier<ReaderState> {
         _saver?.update(position);
       case ReaderReachedEnd():
         unawaited(_markFinished());
+      case ReaderTextActionEvent(action: ReaderTextAction.lookUp):
+        _notices.add(
+          LookUpNotice(
+            event.selectedText ?? '',
+            source: VocabularySource(
+              bookId: bookId,
+              locator: event.locator,
+              sentence: event.sentence,
+            ),
+          ),
+        );
+      case ReaderTextActionEvent(action: ReaderTextAction.quote):
+        unawaited(_saveQuote(event));
       case ReaderTextActionEvent():
         if (current.supportsHighlights) unawaited(_createHighlight(event));
       case ReaderHighlightTapped(:final highlightId):
@@ -389,6 +577,25 @@ class ReaderController extends Notifier<ReaderState> {
         : true;
     if (!applied) return false;
     await ref.read(readerPreferencesProvider.notifier).save(preferences);
+    return true;
+  }
+
+  /// Sets how this PDF looks in the dark PDF theme and saves it with the
+  /// book. Returns false when it could not be saved; nothing changes then.
+  Future<bool> setPdfDarkStyle(PdfDarkStyle style) async {
+    final current = state;
+    if (current is! ReaderOpen) return false;
+    if (current.book.pdfDarkStyle == style) return true;
+    try {
+      await ref.read(bookRepositoryProvider).updatePdfDarkStyle(bookId, style);
+    } on AppError catch (error) {
+      _logger.warning('reader.pdf_dark_style_failed', error: error);
+      return false;
+    }
+    final latest = state;
+    if (!_disposed && latest is ReaderOpen) {
+      state = latest.copyWith(book: latest.book.copyWith(pdfDarkStyle: style));
+    }
     return true;
   }
 
@@ -445,6 +652,53 @@ class ReaderController extends Notifier<ReaderState> {
   Future<void> goForward() => _navigate(_reader.goForward);
 
   Future<void> goBackward() => _navigate(_reader.goBackward);
+
+  /// Jumps to [progression] of the whole publication from the scrubber.
+  /// Returns false when it could not be resolved.
+  Future<bool> goToProgression(double progression) async {
+    if (state is! ReaderOpen) return false;
+    _skipNextPosition = false;
+    await _saver?.flush();
+    return _reader.goToProgression(progression);
+  }
+
+  /// Searches the open book for [query] and keeps the outcome in
+  /// [ReaderOpen.search]. A blank query clears the search. Neither the
+  /// query nor the results are logged.
+  Future<void> search(String query) async {
+    final current = state;
+    if (current is! ReaderOpen || !current.supportsSearch) return;
+    final generation = ++_searchGeneration;
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      state = current.copyWith(search: const ReaderSearchIdle());
+      await _reader.showSearchMatch(null);
+      return;
+    }
+    state = current.copyWith(search: ReaderSearchRunning(trimmed));
+    ReaderSearch outcome;
+    try {
+      outcome = ReaderSearchDone(trimmed, await _reader.search(trimmed));
+    } on ReaderFailure catch (failure) {
+      _logger.warning('reader.search_failed', error: failure);
+      outcome = ReaderSearchFailed(trimmed);
+    }
+    final latest = state;
+    if (_disposed || generation != _searchGeneration || latest is! ReaderOpen) {
+      return;
+    }
+    state = latest.copyWith(search: outcome);
+  }
+
+  /// Moves to a search [result] and marks it. Returns false when it cannot
+  /// be found.
+  Future<bool> goToSearchResult(ReaderSearchResult result) async {
+    if (!await goToLocator(result.locator)) return false;
+    if (!await _reader.showSearchMatch(result.locator)) {
+      _logger.warning('reader.search_mark_failed');
+    }
+    return true;
+  }
 
   /// Returns false when the entry could not be resolved.
   Future<bool> goToTocEntry(TocEntry entry) async {

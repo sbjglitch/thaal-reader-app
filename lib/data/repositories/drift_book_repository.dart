@@ -65,6 +65,7 @@ class DriftBookRepository implements BookRepository {
             ),
             updatedAt: toEpochMillis(book.updatedAt),
             metadataJson: Value(book.metadataJson),
+            pdfDarkStyle: Value(book.pdfDarkStyle),
           ),
         );
   });
@@ -90,6 +91,66 @@ class DriftBookRepository implements BookRepository {
               ),
             );
         requireUpdated(count, 'updateBookMetadata');
+      });
+
+  @override
+  Future<void> updatePdfDarkStyle(String bookId, PdfDarkStyle style) =>
+      guardDatabase('updatePdfDarkStyle', () async {
+        // A reading setting, not a library change: updatedAt stays.
+        final count =
+            await (_db.update(_db.books)..where((t) => t.id.equals(bookId)))
+                .write(BooksCompanion(pdfDarkStyle: Value(style)));
+        requireUpdated(count, 'updatePdfDarkStyle');
+      });
+
+  @override
+  Future<void> updateBookDetails(
+    String bookId, {
+    required String title,
+    required List<String> authors,
+    required String? language,
+  }) {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError.value(title, 'title', 'must not be empty');
+    }
+    final trimmedLanguage = language?.trim();
+    return guardDatabase('updateBookDetails', () async {
+      final count =
+          await (_db.update(
+            _db.books,
+          )..where((t) => t.id.equals(bookId))).write(
+            BooksCompanion(
+              title: Value(trimmedTitle),
+              authorsJson: Value([
+                for (final author in authors)
+                  if (author.trim().isNotEmpty) author.trim(),
+              ]),
+              language: Value(
+                trimmedLanguage == null || trimmedLanguage.isEmpty
+                    ? null
+                    : trimmedLanguage,
+              ),
+              updatedAt: Value(toEpochMillis(_clock())),
+            ),
+          );
+      requireUpdated(count, 'updateBookDetails');
+    });
+  }
+
+  @override
+  Future<void> updateCoverPath(String bookId, ManagedPath? coverPath) =>
+      guardDatabase('updateCoverPath', () async {
+        final count =
+            await (_db.update(
+              _db.books,
+            )..where((t) => t.id.equals(bookId))).write(
+              BooksCompanion(
+                coverPath: Value(coverPath?.value),
+                updatedAt: Value(toEpochMillis(_clock())),
+              ),
+            );
+        requireUpdated(count, 'updateCoverPath');
       });
 
   @override
@@ -165,5 +226,6 @@ Book bookFromRow(BookRow row) {
     lastOpenedAt: fromEpochMillisOrNull(row.lastOpenedAt),
     updatedAt: fromEpochMillis(row.updatedAt),
     metadataJson: row.metadataJson,
+    pdfDarkStyle: row.pdfDarkStyle,
   );
 }

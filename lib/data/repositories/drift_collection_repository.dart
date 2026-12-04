@@ -22,6 +22,48 @@ class DriftCollectionRepository implements CollectionRepository {
   }
 
   @override
+  Stream<List<CollectionSummary>> watchCollectionSummaries() {
+    final collections = _db.collections;
+    final links = _db.collectionBooks;
+    final bookCount = links.bookId.count();
+    final query =
+        _db.select(collections).join([
+            leftOuterJoin(
+              links,
+              links.collectionId.equalsExp(collections.id),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([bookCount])
+          ..groupBy([collections.id])
+          ..orderBy([
+            OrderingTerm.asc(collections.name.collate(Collate.noCase)),
+            OrderingTerm.asc(collections.createdAt),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          CollectionSummary(
+            collection: collectionFromRow(row.readTable(collections)),
+            bookCount: row.read(bookCount) ?? 0,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Stream<Set<String>> watchCollectionIdsForBook(String bookId) {
+    final query = _db.selectOnly(_db.collectionBooks)
+      ..addColumns([_db.collectionBooks.collectionId])
+      ..where(_db.collectionBooks.bookId.equals(bookId));
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows) row.read(_db.collectionBooks.collectionId)!,
+      },
+    );
+  }
+
+  @override
   Future<void> createCollection(Collection collection) =>
       guardDatabase('createCollection', () {
         return _db

@@ -68,6 +68,28 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Bundled so the app looks the same on every device and works offline
+  # (UI/UX §4). Both are variable fonts under the SIL Open Font License;
+  # their licences are shown on the app's licence page.
+  assets:
+    - assets/fonts/Fraunces-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+    # The offline English dictionary (Open English WordNet 2025, built by
+    # tool/build_dictionary.py) and its licences, shown on the licence page.
+    - assets/dictionary/oewn-2025.sqlite.gz
+    - assets/dictionary/OEWN-LICENSE.md
+    - assets/dictionary/WNDB-LICENSE.txt
+  # The page curl transition (UI/UX §7.3, turning pages).
+  shaders:
+    - shaders/page_curl.frag
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -17,39 +17,45 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     required this.border,
     required this.accent,
     required this.onAccent,
+    required this.accentWarm,
     required this.success,
     required this.warning,
     required this.danger,
   });
 
+  /// Warm paper: cream page, dark-brown ink, terracotta for progress and
+  /// the selected tab.
   static const light = AppColorTokens(
-    background: Color(0xFFFFFFFF),
-    surface: Color(0xFFF7F7F5),
-    surfaceElevated: Color(0xFFFFFFFF),
-    textPrimary: Color(0xFF17191C),
-    textSecondary: Color(0xFF666C72),
-    textTertiary: Color(0xFF858B91),
-    border: Color(0xFFE7E9EB),
-    accent: Color(0xFF303943),
-    onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF287A52),
-    warning: Color(0xFF98651A),
-    danger: Color(0xFFB33B3B),
+    background: Color(0xFFF8F4EB),
+    surface: Color(0xFFEFEAE0),
+    surfaceElevated: Color(0xFFFFFCF6),
+    textPrimary: Color(0xFF2A211D),
+    textSecondary: Color(0xFF6E665D),
+    textTertiary: Color(0xFF7D746A),
+    border: Color(0xFFD7D0C2),
+    accent: Color(0xFF2A211D),
+    onAccent: Color(0xFFF8F4EB),
+    accentWarm: Color(0xFFCB795E),
+    success: Color(0xFF2F7350),
+    warning: Color(0xFF8C5A14),
+    danger: Color(0xFFA8372F),
   );
 
+  /// The same paper at night: warm near-black with cream text.
   static const dark = AppColorTokens(
-    background: Color(0xFF121416),
-    surface: Color(0xFF1B1E21),
-    surfaceElevated: Color(0xFF24282C),
-    textPrimary: Color(0xFFF3F4F4),
-    textSecondary: Color(0xFFA4A9AE),
-    textTertiary: Color(0xFF7F878E),
-    border: Color(0xFF30353A),
-    accent: Color(0xFFD9E0E5),
-    onAccent: Color(0xFF17191C),
-    success: Color(0xFF75C69A),
-    warning: Color(0xFFE8B967),
-    danger: Color(0xFFF08B8B),
+    background: Color(0xFF1A1512),
+    surface: Color(0xFF241E1A),
+    surfaceElevated: Color(0xFF2C2520),
+    textPrimary: Color(0xFFF4EBDD),
+    textSecondary: Color(0xFFB9AE9F),
+    textTertiary: Color(0xFF958A7D),
+    border: Color(0xFF3D352F),
+    accent: Color(0xFFF4EBDD),
+    onAccent: Color(0xFF2A211D),
+    accentWarm: Color(0xFFD98B70),
+    success: Color(0xFF7CC79E),
+    warning: Color(0xFFE5B868),
+    danger: Color(0xFFEE8C80),
   );
 
   final Color background;
@@ -61,6 +67,10 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
   final Color border;
   final Color accent;
   final Color onAccent;
+
+  /// Progress bars and the selected tab's pill. Decorative: never the only
+  /// carrier of meaning, and not used for text.
+  final Color accentWarm;
   final Color success;
   final Color warning;
   final Color danger;
@@ -76,6 +86,7 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     Color? border,
     Color? accent,
     Color? onAccent,
+    Color? accentWarm,
     Color? success,
     Color? warning,
     Color? danger,
@@ -90,6 +101,7 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       border: border ?? this.border,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
+      accentWarm: accentWarm ?? this.accentWarm,
       success: success ?? this.success,
       warning: warning ?? this.warning,
       danger: danger ?? this.danger,
@@ -110,6 +122,7 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       border: mix(border, other.border),
       accent: mix(accent, other.accent),
       onAccent: mix(onAccent, other.onAccent),
+      accentWarm: mix(accentWarm, other.accentWarm),
       success: mix(success, other.success),
       warning: mix(warning, other.warning),
       danger: mix(danger, other.danger),

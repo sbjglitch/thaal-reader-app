@@ -215,6 +215,9 @@ development workflow.
 -   [ ] Confirm iOS simulator build. **Deferred:** iOS work is on hold
     by user decision (7 Nov 2026).
 -   [x] Add app identifiers and display name.
+    (Display name Reado since 28 Nov 2026; the application ID
+    `com.sbjglitch.thaal` and the Dart package `thaal` keep the first
+    name.)
 -   [x] Configure required permissions and document-picker integration
     only as needed. (None needed yet; the release manifest requests no
     permissions. The document picker arrives with import.)
@@ -548,7 +551,10 @@ establishes a stable, low-risk implementation and the PRD is updated.
     explicitly approved. (Milestone 6.)
 
 Reading themes, EPUB text size, page layout and PDF fit were built in
-Milestone 4 as global settings (none are per-book).
+Milestone 4 as global settings (none are per-book). After phone testing
+(8 Nov 2026), paginated PDFs show one fixed page that swipes turn, and the page fit
+choice is hidden on Android because the engine ignores "whole page" (see
+READER_ENGINE_SPECIFICATION.md §8.2).
 
 Implementation notes (Milestone 5c):
 
@@ -749,35 +755,477 @@ Known limitations:
 
 ### Quality and usability
 
--   [ ] Review all loading, empty, error, and confirmation states.
--   [ ] Test accessibility labels, semantics, contrast, and text
+-   [x] Review all loading, empty, error, and confirmation states.
+-   [x] Test accessibility labels, semantics, contrast, and text
     scaling.
--   [ ] Test narrow and large Android screens.
--   [ ] Test system theme changes.
--   [ ] Review import and delete confirmation copy.
+-   [x] Test narrow and large Android screens.
+-   [x] Test system theme changes.
+-   [x] Review import and delete confirmation copy.
 -   [ ] Verify app behavior in airplane mode.
--   [ ] Review privacy disclosures and permissions.
+-   [x] Review privacy disclosures and permissions.
+
+Progress (7a, 8 Nov 2026):
+
+-   Release permissions: flutter_readium declares network, foreground
+    media playback, notification and download permissions, a cleartext
+    traffic flag and an exported media service for its read-aloud,
+    audiobook and remote-publication features. Reado uses none of them,
+    so the app manifest removes them; the release APK now requests no
+    permissions at all. Debug and profile builds keep INTERNET for the
+    Flutter tool. The WebView opts out of usage metrics and Safe
+    Browsing. Re-check the merged manifest when upgrading
+    flutter_readium. Re-checked 29 Nov 2026: still no permissions; Media3's
+    exported `BluetoothValidationActivity` (open only to the system) is
+    now removed too, leaving the launcher and AndroidX's profile receiver
+    as the only exported components.
+-   Android backup: off (decided 8 Nov 2026). `allowBackup="false"` and
+    data extraction rules exclude everything from Google cloud backup
+    and device-to-device transfer, so the library never leaves the
+    device; people move it with Reado's own backup file. Mention this in
+    the store listing's privacy information.
+-   Temporary files: none left in the app cache or staging area on the
+    phone after imports, backups and restores.
+-   Logs: fields are ids, counts, formats and outcomes; paths and long
+    text are redacted by the logger, and release builds log warnings and
+    errors only.
+-   Accessible labels: every icon button has a tooltip; book covers are
+    decorative and excluded from semantics, with the title read instead.
+-   Small phone with large text: widget tests render the library (list
+    and grid, empty, error, missing file), book details, reader (open,
+    contents, problems), bookmarks, settings and the restore preview at
+    320×568 with 200% text; nothing overflows.
+-   Release build on the phone (8 Nov 2026): with no permissions and
+    R8 shrinking, importing an EPUB, reading it and adding a bookmark
+    worked; the position and bookmark were saved, the log showed no app
+    errors and no blocked network calls. A PDF has not yet been opened
+    in a release build.
+-   Still to do on the device: airplane mode, TalkBack, a tablet-size
+    screen and system theme changes.
+
+Polish review, phase 1 (28 Nov 2026): states and wording of the screens
+added since 7a (collections and a collection's books, add to
+collection, the book picker, edit book, custom covers and the PDF page
+chooser, reader search and contents, cropped PDF pages). Each has
+loading, empty, error (with retry where it helps) and not-found states;
+every failure message says nothing was changed; processing shows
+progress and blocks repeats (import button, cover progress dialog, edit
+book while saving); leaving unsaved edits asks first. The Contents
+button appears only when a book has a table of contents. The import
+progress, duplicate, failure and remove-book wording was re-read and
+kept: it names what is deleted and that the original file is not
+touched. No changes were needed.
+
+Polish review, phase 2 (28 Nov 2026): accessibility. Widget tests now
+check Flutter's Android guidelines (48-point touch targets, a spoken
+name for every target, text contrast) on every screen added or changed
+since 7a and on the library, book details and reader controls (light,
+sepia and dark); text scaling stays covered by the 200% small-phone
+tests. Fixed: a library or collection row read its text apart from the
+tap that opens the book, so they are now one item; the library grid's
+"More actions" button and the highlight colours were raised to 48
+points (the grid's status row is 48 tall, at the user's choice); the
+page overview's background is hidden from screen readers, which use its
+buttons; the PDF selection handles' touch area is 48; the cover page
+chooser's spinners are labelled and its progress dialog is announced.
+Known gap: PDF text selection needs a long press and handles, which
+screen readers cannot do (UI_UX_SPECIFICATION.md §12). TalkBack on a
+device is still to do.
+
+Polish review, phase 3 (29 Nov 2026): screen sizes and theme. Small
+phones: the 320×568, 200% text tests now also cover collections, the
+book picker, add to collection, the cover chooser and page chooser, the
+highlight editor and list, and the backup dialogs; the highlight
+editor's buttons overflowed and now wrap. Large screens: at the user's
+choice, text-heavy screens (settings, book details, edit book, the
+library list, the Saved lists, collections) and the empty and error
+states keep to 640 points, centred, on tablets and in landscape; the
+lists still scroll from the margins. Sheets and dialogs were already
+640 at most, and the library grid grows to eight columns. Lists and the
+grid now keep clear of a camera cutout at the side in landscape. Tests
+render a 1280×800 tablet and an 800×360 landscape phone with a cutout,
+including the reader's controls, contents and settings. Theme: tests
+switch the device between light and dark while the app is open; System
+follows it, Light and Dark stay, an open book's "System" reading theme
+follows it, and a fixed reading theme does not change. PDF pages have
+no System choice and keep their Light or Dark; their bars follow the
+app. Not yet checked on the emulator or a device (the emulator would
+not start): rotating an open EPUB and PDF, switching dark mode while
+reading, and a tablet-size screen.
+
+Polish review, phase 4 (29 Nov 2026): offline, privacy and the name.
+The docs now call the app Reado; the application ID, the Dart package
+and the repository keep the first name, Thaal. The store listing and
+draft privacy policy cover quotes, saved words and their sentences, the
+built-in dictionary (no internet), chosen covers and copying to the
+clipboard, and say backups do not yet include quotes or saved words; the
+backup explanation in the app says so too, at the user's choice. The
+release APK requests no permissions; Media3's unused exported
+`BluetoothValidationActivity` is now removed (RELEASE.md lists how to
+check exported components). A test fails if app code imports a network
+package or opens a connection, or if a dependency is added without
+review. Airplane mode is still to check on a device (the phone was not
+connected and the emulator would not start), so that item stays open.
 
 ### Reliability
 
--   [ ] Test app process death during reading.
--   [ ] Test app process death during import.
--   [ ] Test app process death during backup and restore.
--   [ ] Test insufficient storage.
--   [ ] Test missing or externally removed files.
--   [ ] Test corrupted EPUB/PDF files.
--   [ ] Test corrupted backup archives.
+-   [x] Test app process death during reading.
+-   [x] Test app process death during import.
+-   [x] Test app process death during backup and restore.
+-   [x] Test insufficient storage.
+-   [x] Test missing or externally removed files (library-only restore
+    shows "File missing"; re-importing the file relinks it).
+-   [x] Test corrupted EPUB/PDF files.
+-   [x] Test corrupted backup archives.
 -   [ ] Test database migration from the prior released schema.
--   [ ] Test repeated reader open/close cycles.
--   [ ] Test large libraries and representative large publications.
+-   [x] Test repeated reader open/close cycles.
+-   [x] Test large libraries and representative large publications.
+
+Phone session (7b, 8 Nov 2026, debug build, synthetic test files). The
+app was force-stopped over adb at the moment an operation was in
+progress, then relaunched; after each step every book file matched its
+stored checksum and no reading data pointed at a missing book.
+
+-   Import of a 320 MB PDF killed after the copy: no book added.
+-   Full backup killed while the archive was written: library unchanged,
+    nothing saved to Downloads.
+-   Restore commit: a kill on the journal's appearance landed after the
+    commit (it takes well under 100 ms), so the restore completed; a
+    full restore of a 300 MB EPUB took 4.8 s. Recovery was tested by
+    recreating the state a mid-commit crash leaves (a moved-in book
+    directory without a record, plus the journal) with the app stopped:
+    on launch it removed that directory, kept the journal's book that
+    had a record, and removed the journal and staging areas.
+-   Broken files (empty, random bytes, text named .pdf, truncated EPUB
+    and PDF, a ZIP that is not an EPUB) were refused; nothing was added.
+-   Damaged backups (truncated, one flipped byte, random bytes) were
+    refused before anything changed.
+-   Library-only restore brought a removed book back as "File missing";
+    importing the same file relinked it, keeping its id and checksum.
+-   Large files: a 300 MB EPUB imported in 5.3 s.
+-   Finding: an interrupted operation's staging files (here 320 MB) stay
+    until a launch at least an hour later, because startup cleanup only
+    removed entries older than an hour. Fixed: startup now clears all of
+    `staging/` (DATABASE_SCHEMA.md §12).
+-   Process death while reading: the app was force-stopped 6 s after
+    the last page turn; page 7 had been saved and the PDF reopened on
+    page 7.
+-   Repeated open/close: 10 EPUB and 10 PDF sessions in a row. No
+    errors; every PDF reader fragment was released (only the Flutter
+    fragment remained). Total memory rose about 35 MB over the first
+    measurement, much of it the WebView loading for the first time,
+    and did not grow per session; 3 WebView objects were still
+    awaiting garbage collection.
+-   Large library: with 1,000 synthetic book records added, cold start
+    on the debug build was 3.35--3.48 s, against 3.1--3.7 s with
+    5 books. Launch timing against the 3 s target belongs to the
+    profile-build performance pass.
+
+Emulator session (9 Nov 2026, Pixel 10 emulator, Android 17, debug
+build). Storage was filled with a placeholder file.
+
+-   Backup (full and library-only) with no free space: refused in
+    under 0.4 s with "There is not enough storage for the backup.
+    Nothing was saved."; the staging area was empty afterwards.
+-   Reading with no free space: the reader kept working; progress
+    saves failed and were logged as warnings, with no message shown.
+    Once space was freed the next page turn saved, and the database
+    passed an integrity check.
+-   Import with room for the picker's copy but not for Reado's: refused
+    with "There is not enough free storage on this device."; nothing
+    was left in staging, and the picker's copy was released.
+-   With space freed, the 320 MB PDF imported in 12 s.
+-   Finding: when there is not even room for the file picker's own copy
+    in the app cache, `android_file_picker` 2.1.3 fails the pick with a
+    `PlatformException` (`unknown_path`) and drops the out-of-space
+    cause, and Reado said "The file picker could not be opened.", which
+    was misleading. Fixed: the picker wrapper maps that code to
+    `PickedFilesUnreadable`, and the library shows "The file could not
+    be copied. Check that there is enough free storage and try again."
+    (verified on the emulator; the partial copy is cleared).
+    Remaining limitation: when several files are picked and only some
+    fail to copy, the plugin silently returns the others, so Reado
+    cannot report the missing ones.
+
+Emulator session (10 Nov 2026, same emulator and build), with the same
+1,000-record test database (1,005 books, all "File missing" because
+their files were never copied in):
+
+-   Library list and grid scrolled through repeated flings with no
+    errors or layout overflows in the log.
+-   Search for a number unique to one title returned exactly that book.
+-   Sort by title with the PDF and Finished filters showed the same
+    first titles, in the same order, as the matching database query
+    (87 books). Clearing the filters restored the full list.
+-   Frame timing was not measured: debug builds are not representative
+    (`TESTING_STRATEGY.md` §8), and it belongs to the profile pass.
+
+### Reader additions (user request, 10 Nov 2026)
+
+Added before release at the user's request, one phase at a time, each
+checked against flutter_readium 0.9.0 first. A UI review of the whole
+app follows them.
+
+-   [x] Phase 1: sepia and twilight reading themes (EPUB; PDF pages
+    have no colour setting). Shown as chips with colour swatches.
+-   [x] Phase 2: page margins and text alignment (EPUB). Margins are a
+    slider (50--200 % of the engine default); alignment is Original,
+    Left or Justified. A forced alignment turns off the book's own
+    styles, so the engine's defaults apply instead; on the emulator
+    this also turned on hyphenation. "Original" restores the book's
+    styles.
+-   [x] Phase 3: font face (EPUB): Original, Serif or Sans-serif, using
+    the device's generic families, so no fonts are bundled. "Original"
+    sends no family, which restores the book's fonts. Bundled fonts can
+    be added later.
+-   [x] Phase 4: bottom scrubber to jump through the publication
+    (EPUB and PDF). PDF jumps land on the exact page shown ("Page N of
+    M"). EPUB jumps use a chapter map rebuilt from the ZIP directory,
+    because the engine only jumps within the open chapter; the
+    percentage shown afterwards can read slightly low (see
+    READER_ENGINE_SPECIFICATION §7.3). Checked on the emulator with the
+    2,000-page PDF and the test EPUB. The scrubber is inset from the
+    screen edges so it does not trigger Android's back gesture. Its
+    track is faint on light pages; that is for the UI pass.
+-   [x] Phase 5: text search (EPUB; the engine refuses PDF search on
+    Android, so it is hidden for PDF). The search button sits in the
+    bottom bar, because the top bar is full at phone width. The search
+    runs when the query is submitted. Results show the text around the
+    match and its chapter; opening one underlines the match. The last
+    search is kept while the book is open. Checked on the emulator: 5
+    matches for "paragraph 12" in the test EPUB, the jump and the
+    underline, and 1,800 matches for "text" in under 2 seconds.
+-   [x] Phase 6: brightness slider in the reader (EPUB and PDF, in
+    Reading settings). It sets the brightness of the app's own window
+    (`WindowManager.LayoutParams.screenBrightness`) through a small
+    `com.sbjglitch.thaal/brightness` channel in `MainActivity`. That
+    needs no permission and never changes the device setting. "Match
+    system brightness" is on by default. A chosen level applies only
+    while a book is open, is remembered on the device, and is not backed
+    up. Checked on the emulator: no override until the slider is
+    dragged; after a drag the window override was 0.12 (dumpsys); it
+    was cleared in the library, restored on reopening the book, kept
+    across Home and back, and cleared again by the switch. iOS is
+    deferred, and the control is hidden there.
+
+### Collections (user request, 11 Nov 2026)
+
+The Collections tab was a placeholder. Built after the UI review, before
+the UI fixes, at the user's request. It uses the existing `collections`
+and `collection_books` tables, so the database and backup formats are
+unchanged.
+
+-   [x] Collections tab: collections by name with book counts, a New
+    collection action (app bar and empty state), and Rename and Delete
+    in each row's menu. Names are trimmed, cut at 80 characters, and may
+    repeat. Deleting asks first and says the books stay in the library.
+-   [x] Collection screen (`/collections/:collectionId`): its books in
+    the order they were added, opening the reader (or details when the
+    file is missing). Add books opens a searchable picker of the whole
+    library with a checkbox per book. Rename and Delete are in the app
+    bar menu; a deleted collection shows "Collection not found".
+-   [x] Book menu: "Add to collection…" (library and collection
+    screens) opens a sheet with a checkbox per collection and a New
+    collection row that creates one and adds the book. On a collection
+    screen, "Remove from this collection" removes the book with Undo.
+    Each change is saved at once; failures are reported and nothing is
+    shown as changed.
+
+### UI fixes (user request, 11 Nov 2026)
+
+Fixes from the UI review of the whole app, after Collections.
+
+-   [x] Opening a book while a reader is already open or opening is
+    ignored (`openReader` in `router.dart`), so a quick double tap cannot
+    stack two readers.
+-   [x] The reader opens with its controls hidden, so the top bar no
+    longer covers the first lines (user's choice over reserving space
+    for the bars).
+-   [x] EPUB reader bars, the status bar and the gesture area take the
+    reading theme's colours; PDF keeps the app's colours.
+-   [x] The reading settings sheet opens at half height over an
+    undimmed page and can be dragged up.
+-   [x] Sliders have a visible track in every theme (app-wide
+    `SliderTheme`). The brightness slider is muted and reads "Auto"
+    while matching the system, and shows the percentage otherwise.
+-   [x] Contents marks and scrolls to the chapter being read.
+-   [x] The search results and contents lists clear the gesture bar.
+-   [x] PDF reading settings use a tune icon instead of "Tt".
+-   [x] Library sheets (sort and filter, book actions) open above the
+    bottom navigation; the sort and filter sheet spans the screen.
+-   [x] Grid titles use the full cell width; the menu button sits
+    beside the format line.
+-   [x] Settings has an About section: version, a privacy note and
+    open-source licences.
+
+### Library redesign (user request, 11 Nov 2026)
+
+The home screen rebuilt to the user's design (Paper, "01 Library"). The
+user chose to apply its palette to the whole app and to bundle its fonts.
+
+-   [x] Warm paper-and-ink palette for every screen in light and dark,
+    with a new decorative `accentWarm` token. The Light and Dark reading
+    themes follow it.
+-   [x] Fraunces (titles) and Inter (everything else), bundled as
+    variable fonts with their OFL licences listed under Open-source
+    licences. No network use.
+-   [x] Large serif titles on the four tabs; a dark pill Import button.
+-   [x] Search folds into an icon beside sort and filter and the layout
+    switch.
+-   [x] Grid by default, with drawn book covers (cloth colour from the
+    book's id, spine, title, author, PDF tag) and a status line with a
+    menu button under each.
+-   [x] Bottom navigation with drawn line icons and a warm pill for the
+    selected tab.
+-   [x] Checked on the emulator in light and dark: library grid and
+    list, search, Collections and Settings. Not yet checked on the phone.
+
+### Feedback round 1 (user request, 12 Nov 2026)
+
+From a day of use. Done one phase at a time.
+
+-   [x] A. Edit book: title, authors and language from the book menu
+    and details screen (`updateBookDetails` writes only those fields).
+    Language is chosen from a built-in list and stored as a code.
+    Relinking a missing file and merge restore keep the edits.
+-   [x] B. Change cover for EPUB and PDF: an image from the phone or,
+    for PDF, a page of the book (drawn by Android's `PdfRenderer` over
+    a platform channel); reset to the original cover. The new cover is
+    made in staging, moved in under a new name, then the record is
+    updated; the old file is deleted last. Known limitation: a restored
+    backup treats a custom cover as the book's own.
+-   [x] C. Separate top and bottom margins for EPUB: their own slider
+    (`reader.epub.verticalMargins`, 0--64 dp, backed up), applied as
+    padding around the reader view in the page colour. Changing it can
+    move the place by up to one page (engine re-pagination; see UI/UX
+    §7.6).
+-   [x] D. PDF Light and Dark themes; Dark inverts the page, with a
+    per-book choice between inverting everything and keeping picture
+    hues. The check passed (READER_ENGINE_SPIKE.md finding 18): a
+    Flutter colour filter over the engine's view. `reader.pdf.theme` is a
+    backed-up setting; the picture choice is `books.pdf_dark_style`
+    (database version 2, carried in backups). Checked on the emulator;
+    a physical-device check is still due.
+-   [x] E. Page turn transitions for EPUB and PDF, built in steps (the
+    user's choices, 12 Nov 2026: Slide refined, Cover and Page curl;
+    the page follows the finger and edge taps turn too; a page overview
+    like the one in the user's video):
+    -   [x] E1. Groundwork: the app takes swipes and edge taps
+        (`PageTurnGestures`) and plays its own slide over the engine
+        (`PageTurnTransition`; READER_ENGINE_SPIKE.md finding 19).
+        Checked on the emulator; the turn delay on a physical device is
+        still to be measured.
+    -   [x] E2. Page overview: a tap zooms the page out to a card with
+        its neighbours; swipe through cards, scrub with a marker for
+        where you started, tap a card to read. PDF cards show real
+        pages (`PdfPagePreviews`); EPUB cards show pages seen in the
+        session (`VisitedPages`), others are blank. Checked on the
+        emulator. Known limitation: while scrubbing a PDF quickly, the
+        middle card can stay blank until the page under the thumb is
+        drawn.
+    -   [x] E3. Slide, refined: the page follows the finger, in reading
+        mode and in the overview; let go early, it slides back and the
+        engine is turned back. Checked on the emulator, where the slow
+        engine can leave a blank incoming page showing for about 2.5 s;
+        not yet checked on a phone.
+    -   [x] E4. Cover (`PageTurnStyle.cover`), with the moving page's
+        shadow; reading turns only, the overview keeps sliding. Checked
+        on the emulator in both directions with the style switched on
+        temporarily; the reader uses Slide until the E6 setting.
+    -   [x] E5. Page curl, a fragment shader (`shaders/page_curl.frag`).
+        Checked on the emulator forward (drag) and back (edge tap) with
+        the style switched on temporarily; the reader uses Slide until
+        the E6 setting. On the emulator a backward curl starts only
+        after the engine has shown the previous page (about 2--3 s).
+    -   [x] Fix (the user's report, 12 Nov 2026): during a Curl or Cover
+        tap turn the page after the right one showed for a moment, as
+        the pages under the turn were counted from the engine's newly
+        reported page before the turn had landed. Checked on the
+        emulator (PDF, page by page in order).
+    -   [x] Fix (13 Nov 2026): the engine also reports the old page
+        again during its slide, which showed the old page under the
+        curl for a second or two; the pages under a turn are now taken
+        once as it starts. PDF pages around the one shown are drawn
+        ahead at screen width, so a tap turn has the right page at once.
+        Checked on the emulator (PDF, Curl, both directions). Measured
+        on the phone (debug build, 27 Nov 2026, 13 turns): forward curls
+        start 21--141 ms after the tap and the engine settles under the
+        drawn page about 0.25 s after the curl; turning back waited
+        about 0.6 s for the engine before unrolling.
+    -   [x] Fix (27 Nov 2026): turning back with the curl unrolls the
+        drawn previous PDF page at once instead of waiting for the
+        engine; drawn pages no longer show a card edge while reading.
+        Measured on the phone (debug build, 17 PDF turns both ways):
+        every turn finished in 534--665 ms, against about 0.9 s for
+        turns back before, and curls started 18--50 ms after the tap.
+    -   [x] Fix (the user's report, 27 Nov 2026: turns and the tap to
+        show the controls felt laggy). PDF turns jump to the page
+        instead of playing the engine's slide (`PdfPageTurns`); the
+        check that the engine has settled waits for the app's animation
+        to finish; the live view is hidden by covering, never by
+        opacity; the PDF colour filter adds no layer in the light theme,
+        the overview's cards are recoloured as painted, and a dark PDF
+        page zooms as its drawn card. Measured on the phone (profile
+        builds, Perfetto): turns 0.34--0.49 s (0.53--0.67 s before),
+        with the 100--150 ms frame at the end of each turn gone; frames
+        of the dark-theme controls zoom on budget 81% (54% before), up
+        to 227 ms frames gone, one 17--25 ms frame left as the zoom
+        ends. Hiding the status bar later made no difference and was
+        not kept.
+    -   [x] PDF margin cropping and zoom (the user's request, 27 Nov
+        2026, after comparing a page with ReadEra; Android). The app
+        draws PDF pages itself (`PdfRenderer` sessions), finds the
+        book's printed area on 12 sample pages (odd and even pages
+        apart, outliers left out, nothing printed ever cut off) and
+        shows the current page cropped over the hidden engine view; turns,
+        the overview and the scrubber use the cropped drawings. "Crop
+        margins" setting, on by default, backed up
+        (`reader.pdf.cropMargins`). Its own pinch zoom up to 5 times,
+        redrawn sharp once still, panned with one finger; turns only at
+        normal size. Links in the PDF do nothing while cropping (accepted
+        for now). Checked on the emulator (2,000-page PDF, debug build):
+        crop found in 1.0--2.0 s, text fills the width, turns, overview,
+        setting on and off, pinch, sharp redraw, pan and turning after
+        zooming back out. Measured on the phone (debug build, 28 Nov
+        2026, 44 turns both ways and 10 zooms): crop found in 0.23 s;
+        40 turns settled in 0.32--0.59 s and 4 in 0.77--1.57 s; the
+        sharp part of a zoomed page drawn in 142--185 ms (1080 pixels
+        wide); no warnings or errors logged.
+    -   [x] E6. A "Page turn animation" setting (Slide, Cover, Curl,
+        None), one for both formats (`reader.pageTurn`), backed up.
+        Checked on the emulator (choosing Curl in the reading settings
+        curls the next turn).
+
+-   [x] F. Reading screen (the user's notes, 12 Nov 2026):
+    -   [x] F1. The status bar is hidden while reading and comes back
+        with the controls (`SystemBars`); the page keeps its size, so
+        the book is not laid out again. Checked on the emulator,
+        including leaving the book and returning to the app.
+    -   [x] F2. A dim footer with the percentage and the page (PDF) or
+        location (EPUB, Readium's position number; the total comes from
+        the app's map of Readium's positions, `EpubProgressionMap`).
+        Shown only, nothing stored. Checked on the emulator with an
+        EPUB and a dark PDF.
 
 ### Release preparation
 
--   [ ] Configure app icon and launch screen.
--   [ ] Configure package/application ID.
--   [ ] Configure signing and release build.
--   [ ] Verify app version and build number.
--   [ ] Prepare store listing assets and privacy information.
+-   [x] Configure app icon and launch screen. Launch screen: the app
+    background colour, light and dark, with the icon on Android 12+.
+    Icon: the user's artwork (`branding/app_icon.png`, 11 Nov 2026) as
+    an adaptive icon, generated by `tool/make_android_icons.swift`.
+    Checked on the emulator (Android 17): app drawer, app info and
+    splash. No monochrome layer yet, so Android 13+ themed icons show
+    the colour icon.
+-   [x] Configure package/application ID (`com.sbjglitch.thaal`).
+-   [x] Configure signing and release build. Release builds use the
+    upload key from `android/key.properties` (git-ignored) and fall back
+    to the debug key with a warning; verified with a throwaway key. The
+    real upload key is still to be created (`docs/RELEASE.md` §1).
+-   [x] Verify app version and build number (`1.0.0+1` from
+    `pubspec.yaml`).
+-   [ ] Prepare store listing assets and privacy information. Draft
+    listing text, data safety answers and privacy policy are in
+    `docs/RELEASE.md`; the icon, feature graphic, screenshots and a
+    hosted policy URL are still needed.
 -   [ ] Run release-mode smoke tests.
 -   [ ] Create a release candidate.
 -   [ ] Resolve all critical and high-severity defects.
@@ -795,6 +1243,66 @@ Android MVP release candidate and release package.
 -   Offline behavior is verified.
 -   Release build installs and runs successfully.
 -   User data survives app updates and database migrations.
+
+### Quotes, vocabulary and dictionary (added 28 Nov 2026)
+
+Added to the scope at the user's request, before the rest of the polish
+review. Decisions: quotes and words live in a **Saved** tab (formerly
+Bookmarks) with Bookmarks, Quotes and Vocabulary sections; a quote is
+not marked in the book's text; a vocabulary entry keeps the word, a
+copy of its meaning, the sentence it came from, and its book and place;
+meanings come from a bundled offline English dictionary if its size and
+speed are acceptable (otherwise an online lookup is reconsidered, which
+would need the internet permission).
+
+-   [x] Phase 1: Saved tab and quotes (EPUB). Schema version 3 adds
+    `quotes`; "Save quote" in the EPUB selection menu; the Quotes
+    section lists them newest first, shows one whole, opens its book at
+    its place, copies and deletes with undo.
+-   [x] Phase 2: dictionary (EPUB). Measured first (28 Nov 2026): with
+    synonyms the dictionary adds 7.4 MB to the app and takes 17.1 MB
+    once unpacked; without them 5.7 MB and 13.4 MB. The user chose
+    synonyms. A full look-up takes about 0.03 ms on a Mac. "Look up" is
+    first in the EPUB selection menu and shows meanings in a sheet
+    (READER_ENGINE_SPECIFICATION.md §11.6).
+-   [x] Phase 3: vocabulary (EPUB). Schema version 4 adds
+    `vocabulary_words`. Each word in the look-up sheet can be saved with
+    all its meanings, its sentence (found from the text the engine gives
+    around the selection) and its place; the user chose to keep words
+    when their book is removed, with its title. The Vocabulary section
+    lists them, shows one with its sentence and meanings, opens its book
+    at its place and deletes with undo.
+-   [ ] Phase 4: quotes and vocabulary in backups (a documented backup
+    format change; older backups still restore). Until then backups do
+    not include quotes or saved words, and the backup explanation says
+    "Quotes and saved words are not included yet." (user's choice,
+    29 Nov 2026). On hold at the user's request
+    (28 Nov 2026), with these decisions already made: new backups become
+    format version 2 (`data/quotes.json`, `data/vocabulary.json`; this
+    build still restores version 1, and older builds refuse version 2
+    clearly); on restore, a word already saved on the phone is kept and
+    the backup's copy is skipped and counted.
+-   [x] Phase 5: PDF text check on the phone: Android's PdfRenderer
+    text and selection APIs (Android 15+) on the app's drawn, cropped
+    and zoomed pages. Done 28 Nov 2026 (READER_ENGINE_SPECIFICATION.md
+    §11.7): word selection works and lines up on cropped and zoomed
+    pages, fast enough to use; page text has no positions, and drags
+    must start and end on words. Chosen over bundling a PDF engine: no
+    size or licence cost; Android 14 and older go without.
+-   [x] Phase 6: PDF selection with Look up, Save quote and Copy (no
+    highlights or notes), on the app's drawn page in the Pages layout;
+    with Crop margins off the app now draws the whole page too, so the
+    engine's page is never shown there. Hidden on Android 14 and older
+    and in the Scroll layout; a long press on a page without text does
+    nothing. Settled: Android gives no character positions, so the
+    vocabulary sentence comes from selecting from the page's start to
+    the word (99% exact on the phone's PDFs, within 5 letters otherwise;
+    READER_ENGINE_SPECIFICATION.md §11.7); quotes and words store the
+    page's locator. Checked on the emulator: a long press selects a
+    whole word, a drag extends by whole words across lines, Save quote
+    and the saved word land at page 1392, and the word's sentence is its
+    own line out of 30 alike. No text in the logs. Phone: checked by the user
+    (release build); no errors in its logs.
 
 ## 12. Milestone 8 --- iOS completion and release
 

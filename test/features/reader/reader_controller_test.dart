@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Brightness;
 
@@ -10,7 +11,9 @@ import 'package:thaal/data/database/app_database.dart';
 import 'package:thaal/data/repositories/drift_book_repository.dart';
 import 'package:thaal/data/repositories/drift_bookmark_repository.dart';
 import 'package:thaal/data/repositories/drift_highlight_repository.dart';
+import 'package:thaal/data/repositories/drift_quote_repository.dart';
 import 'package:thaal/data/repositories/drift_reading_progress_repository.dart';
+import 'package:thaal/data/repositories/drift_vocabulary_repository.dart';
 import 'package:thaal/domain/entities/app_preferences.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
@@ -72,9 +75,20 @@ void main() {
     }
   }
 
-  Future<ReaderState> start({String? bookmarkId}) async {
+  Future<ReaderState> start({
+    String? bookmarkId,
+    String? quoteId,
+    String? wordId,
+  }) async {
     subscription = container.listen(
-      readerControllerProvider(ReaderRequest('book-1', bookmarkId: bookmarkId)),
+      readerControllerProvider(
+        ReaderRequest(
+          'book-1',
+          bookmarkId: bookmarkId,
+          quoteId: quoteId,
+          wordId: wordId,
+        ),
+      ),
       (_, _) {},
     );
     // Let the microtask-started open run to completion.
@@ -175,6 +189,65 @@ void main() {
     expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
   });
 
+  test(
+    'opens at a requested quote; an unknown one uses the saved place',
+    () async {
+      await addBook();
+      await DriftReadingProgressRepository(db).saveProgress(
+        ReadingProgress(
+          bookId: 'book-1',
+          locator: sampleLocator(href: 'chapter9.xhtml'),
+          updatedAt: fixedTime,
+        ),
+      );
+      await DriftQuoteRepository(db).addQuote(
+        Quote(
+          id: 'q-1',
+          bookId: 'book-1',
+          locator: sampleLocator(href: 'chapter4.xhtml'),
+          text: 'A line.',
+          createdAt: fixedTime,
+          updatedAt: fixedTime,
+        ),
+      );
+      var state = await start(quoteId: 'q-1') as ReaderOpen;
+      expect(state.initialLocator?.locator['href'], 'chapter4.xhtml');
+      subscription.close();
+
+      state = await start(quoteId: 'gone') as ReaderOpen;
+      expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
+    },
+  );
+
+  test('a requested saved word opens at its place', () async {
+    await addBook();
+    await DriftReadingProgressRepository(db).saveProgress(
+      ReadingProgress(
+        bookId: 'book-1',
+        locator: sampleLocator(href: 'chapter9.xhtml'),
+        updatedAt: fixedTime,
+      ),
+    );
+    await DriftVocabularyRepository(db).addWord(
+      VocabularyWord(
+        id: 'w-1',
+        word: 'ephemeral',
+        meanings: const [],
+        bookId: 'book-1',
+        bookTitle: 'Sample Book',
+        locator: sampleLocator(href: 'chapter5.xhtml'),
+        createdAt: fixedTime,
+        updatedAt: fixedTime,
+      ),
+    );
+    var state = await start(wordId: 'w-1') as ReaderOpen;
+    expect(state.initialLocator?.locator['href'], 'chapter5.xhtml');
+    subscription.close();
+
+    state = await start(wordId: 'gone') as ReaderOpen;
+    expect(state.initialLocator?.locator['href'], 'chapter9.xhtml');
+  });
+
   test('going to a locator saves the current place first', () async {
     await addBook();
     await start();
@@ -189,6 +262,134 @@ void main() {
       saved?.locator?.decode(PublicationFormat.epub)?.locator['href'],
       'c3',
     );
+  });
+
+  group('jumping by progression', () {
+    test('an open book says whether it can jump, and PDF its pages', () async {
+      reader.pages = 120;
+      await addBook(format: PublicationFormat.pdf);
+      final state = await start() as ReaderOpen;
+      expect(state.supportsProgressionJump, isTrue);
+      expect(state.pageCount, 120);
+    });
+
+    test('an EPUB the map cannot cover cannot jump', () async {
+      reader.progressionJump = false;
+      await addBook();
+      final state = await start() as ReaderOpen;
+      expect(state.supportsProgressionJump, isFalse);
+      expect(state.pageCount, isNull);
+    });
+
+    test('a jump saves the current place first', () async {
+      await addBook();
+      await start();
+      reader.emit(ReaderPositionChanged(position('c3', progression: 0.5)));
+      await settle();
+      expect(await controller().goToProgression(0.75), isTrue);
+      expect(reader.jumps, [0.75]);
+      final saved = await DriftReadingProgressRepository(db)
+          .getProgress('book-1');
+      expect(
+        saved?.locator?.decode(PublicationFormat.epub)?.locator['href'],
+        'c3',
+      );
+    });
+
+    test('a failed jump is reported', () async {
+      await addBook();
+      await start();
+      reader.progressionJump = false;
+      expect(await controller().goToProgression(0.5), isFalse);
+    });
+  });
+
+  group('search', () {
+    ReaderSearchResult found(String href) =>
+        ReaderSearchResult(locator: position(href).locator, match: 'word');
+
+    ReaderSearch current() => (subscription.read() as ReaderOpen).search;
+
+    test('results are kept with the session', () async {
+      await addBook();
+      final state = await start() as ReaderOpen;
+      expect(state.supportsSearch, isTrue);
+      reader.searchOutcome = [found('c2'), found('c5')];
+
+      await controller().search('  word ');
+      expect(reader.searches, ['word']);
+      final done = current() as ReaderSearchDone;
+      expect(done.query, 'word');
+      expect(done.results.map((r) => r.locator.locator['href']), ['c2', 'c5']);
+    });
+
+    test('shows the search as running', () async {
+      await addBook();
+      await start();
+      reader.searchGate = Completer<void>();
+      final searching = controller().search('word');
+      await settle();
+      expect((current() as ReaderSearchRunning).query, 'word');
+      reader.searchGate!.complete();
+      await searching;
+      expect(current(), isA<ReaderSearchDone>());
+    });
+
+    test('an engine failure is reported without the query', () async {
+      await addBook();
+      await start();
+      reader.searchOutcome = const ReaderFailure(
+        ReaderFailureKind.engine,
+        code: 'searchError',
+      );
+      await controller().search('word');
+      expect((current() as ReaderSearchFailed).query, 'word');
+    });
+
+    test('a blank query clears the search and the mark', () async {
+      await addBook();
+      await start();
+      await controller().search('word');
+      await controller().search('   ');
+      expect(current(), isA<ReaderSearchIdle>());
+      expect(reader.searches, ['word']);
+      expect(reader.searchMarks, [null]);
+    });
+
+    test('a slower earlier search does not replace a newer one', () async {
+      await addBook();
+      await start();
+      final slow = Completer<void>();
+      reader.searchGate = slow;
+      reader.searchOutcome = [found('old')];
+      final first = controller().search('old');
+      await settle();
+      reader.searchGate = null;
+      reader.searchOutcome = [found('new')];
+      await controller().search('new');
+      slow.complete();
+      await first;
+      final done = current() as ReaderSearchDone;
+      expect(done.query, 'new');
+      expect(done.results.single.locator.locator['href'], 'new');
+    });
+
+    test('PDF cannot be searched', () async {
+      await addBook(format: PublicationFormat.pdf);
+      final state = await start() as ReaderOpen;
+      expect(state.supportsSearch, isFalse);
+      await controller().search('word');
+      expect(reader.searches, isEmpty);
+    });
+
+    test('opening a result jumps there and marks it', () async {
+      await addBook();
+      await start();
+      final result = found('c7');
+      expect(await controller().goToSearchResult(result), isTrue);
+      expect(reader.visited.last, result.locator);
+      expect(reader.searchMarks, [result.locator]);
+    });
   });
 
   test('an unusable saved locator opens at the start and is kept', () async {
@@ -242,6 +443,7 @@ void main() {
           action: action,
           locator: position('c2', progression: 0.4).locator,
           selectedText: 'chosen words',
+          sentence: 'These are the chosen words.',
         );
 
     Future<List<Highlight>> stored() =>
@@ -323,6 +525,66 @@ void main() {
       expect(notices.single, isA<HighlightSaveFailedNotice>());
     });
 
+    test('a look up action asks to show the selected text', () async {
+      await addBook();
+      await start();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      reader.emit(selection(ReaderTextAction.lookUp));
+      await eventually(() => notices.isNotEmpty);
+      final notice = notices.single as LookUpNotice;
+      expect(notice.text, 'chosen words');
+      expect(notice.source?.bookId, 'book-1');
+      expect(notice.source?.sentence, 'These are the chosen words.');
+      expect(notice.source?.locator.locator['href'], 'c2');
+      expect(await stored(), isEmpty);
+    });
+
+    test('a quote action saves the selection without a highlight', () async {
+      await addBook();
+      await start();
+      reader.emit(const ReaderReady());
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+
+      reader.emit(selection(ReaderTextAction.quote));
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSavedNotice>());
+      final quote = (await DriftQuoteRepository(
+        db,
+      ).watchAllQuotes().first).single;
+      expect(quote.text, 'chosen words');
+      expect(quote.bookId, 'book-1');
+      expect(
+        quote.locator.decode(PublicationFormat.epub)?.locator['href'],
+        'c2',
+      );
+      expect(await stored(), isEmpty);
+    });
+
+    test('a quote without text, or that fails to save, is reported', () async {
+      await addBook();
+      await start();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+
+      reader.emit(
+        ReaderTextActionEvent(
+          action: ReaderTextAction.quote,
+          locator: position('c2').locator,
+          selectedText: '  ',
+        ),
+      );
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSaveFailedNotice>());
+
+      await DriftBookRepository(db).removeBook('book-1');
+      reader.emit(selection(ReaderTextAction.quote));
+      await eventually(() => notices.length == 2);
+      expect(notices.last, isA<QuoteSaveFailedNotice>());
+      expect(await DriftQuoteRepository(db).watchAllQuotes().first, isEmpty);
+    });
+
     test('PDF offers no highlights and ignores text actions', () async {
       await addBook(format: PublicationFormat.pdf);
       final state = await start() as ReaderOpen;
@@ -332,6 +594,109 @@ void main() {
       await settle();
       expect(await stored(), isEmpty);
       expect(reader.shownHighlights, isEmpty);
+    });
+  });
+
+  group('PDF text actions', () {
+    Future<void> eventually(bool Function() condition) async {
+      for (var i = 0; i < 200 && !condition(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(condition(), isTrue);
+    }
+
+    Future<List<ReaderNotice>> openAtPage(int page) async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+      reader
+        ..emit(const ReaderReady())
+        ..emit(ReaderPositionChanged(position('p', page: page)));
+      await settle();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      return notices;
+    }
+
+    test('look up is placed at the page, with the sentence', () async {
+      final notices = await openAtPage(7);
+      controller().pdfTextAction(
+        6,
+        ReaderTextAction.lookUp,
+        'word',
+        sentence: 'A word here.',
+      );
+      await eventually(() => notices.isNotEmpty);
+      final notice = notices.single as LookUpNotice;
+      expect(notice.text, 'word');
+      expect(notice.source?.bookId, 'book-1');
+      expect(notice.source?.sentence, 'A word here.');
+      expect(notice.source?.locator.locator['href'], 'p');
+    });
+
+    test('save quote stores the text at the page', () async {
+      final notices = await openAtPage(7);
+      controller().pdfTextAction(6, ReaderTextAction.quote, 'Some words');
+      await eventually(() => notices.isNotEmpty);
+      expect(notices.single, isA<QuoteSavedNotice>());
+      final quote = (await DriftQuoteRepository(
+        db,
+      ).watchAllQuotes().first).single;
+      expect(quote.text, 'Some words');
+      expect(quote.bookId, 'book-1');
+    });
+
+    test(
+      'text from a page no longer shown, or a highlight, is dropped',
+      () async {
+        final notices = await openAtPage(7);
+        controller()
+          ..pdfTextAction(2, ReaderTextAction.quote, 'Old page')
+          ..pdfTextAction(6, ReaderTextAction.highlight, 'No highlights');
+        await settle();
+        await settle();
+        expect(notices, isEmpty);
+        expect(await DriftQuoteRepository(db).watchAllQuotes().first, isEmpty);
+      },
+    );
+
+    test('EPUB text never comes this way', () async {
+      await addBook();
+      await start();
+      reader.emit(ReaderPositionChanged(position('c1', page: 1)));
+      await settle();
+      final notices = <ReaderNotice>[];
+      controller().notices.listen(notices.add);
+      controller().pdfTextAction(0, ReaderTextAction.lookUp, 'word');
+      await settle();
+      expect(notices, isEmpty);
+    });
+  });
+
+  group('dark PDF style', () {
+    test('is saved with the book and shown at once', () async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+
+      expect(await controller().setPdfDarkStyle(PdfDarkStyle.keepColors), true);
+      final state = subscription.read() as ReaderOpen;
+      expect(state.book.pdfDarkStyle, PdfDarkStyle.keepColors);
+      final book = await DriftBookRepository(db).getBook('book-1');
+      expect(book!.pdfDarkStyle, PdfDarkStyle.keepColors);
+      // A reading setting, not a library edit.
+      expect(book.updatedAt, sampleBook().updatedAt);
+    });
+
+    test('a failed save changes nothing', () async {
+      await addBook(format: PublicationFormat.pdf);
+      await start();
+      await DriftBookRepository(db).removeBook('book-1');
+
+      expect(
+        await controller().setPdfDarkStyle(PdfDarkStyle.keepColors),
+        false,
+      );
+      final state = subscription.read() as ReaderOpen;
+      expect(state.book.pdfDarkStyle, PdfDarkStyle.invertAll);
     });
   });
 
@@ -469,6 +834,17 @@ void main() {
       final backgrounds = [for (final a in reader.applied) a.background];
       expect(backgrounds, hasLength(2));
       expect(backgrounds.first, isNot(backgrounds.last));
+    });
+
+    test('a fixed reading theme ignores the app brightness', () async {
+      await addBook();
+      await container
+          .read(readerPreferencesProvider.notifier)
+          .save(const ReaderPreferences(theme: ReadingTheme.light));
+      await start();
+      await controller().setAppBrightness(Brightness.dark);
+      await controller().setAppBrightness(Brightness.light);
+      expect(reader.applied, isEmpty);
     });
   });
 }

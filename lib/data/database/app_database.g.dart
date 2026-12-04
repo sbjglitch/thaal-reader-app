@@ -200,6 +200,17 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     requiredDuringInsert: false,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<PdfDarkStyle, String>
+  pdfDarkStyle = GeneratedColumn<String>(
+    'pdf_dark_style',
+    aliasedName,
+    false,
+    check: () => pdfDarkStyle.isIn(const ['invert', 'keepColors']),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('invert'),
+  ).withConverter<PdfDarkStyle>($BooksTable.$converterpdfDarkStyle);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     title,
@@ -219,6 +230,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     lastOpenedAt,
     updatedAt,
     metadataJson,
+    pdfDarkStyle,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -438,6 +450,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.string,
         data['${effectivePrefix}metadata_json'],
       ),
+      pdfDarkStyle: $BooksTable.$converterpdfDarkStyle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}pdf_dark_style'],
+        )!,
+      ),
     );
   }
 
@@ -452,6 +470,8 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
       publicationFormatConverter;
   static TypeConverter<ReadingStatus, String> $converterreadingStatus =
       readingStatusConverter;
+  static TypeConverter<PdfDarkStyle, String> $converterpdfDarkStyle =
+      pdfDarkStyleConverter;
 }
 
 class BookRow extends DataClass implements Insertable<BookRow> {
@@ -473,6 +493,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   final int? lastOpenedAt;
   final int updatedAt;
   final String? metadataJson;
+
+  /// Added in version 2 with ALTER TABLE, so its CHECK is on the column
+  /// (a table constraint would need the table rebuilt). Drift reads the
+  /// self-reference statically; it is never called at run time.
+  final PdfDarkStyle pdfDarkStyle;
   const BookRow({
     required this.id,
     required this.title,
@@ -492,6 +517,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.lastOpenedAt,
     required this.updatedAt,
     this.metadataJson,
+    required this.pdfDarkStyle,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -542,6 +568,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     if (!nullToAbsent || metadataJson != null) {
       map['metadata_json'] = Variable<String>(metadataJson);
     }
+    {
+      map['pdf_dark_style'] = Variable<String>(
+        $BooksTable.$converterpdfDarkStyle.toSql(pdfDarkStyle),
+      );
+    }
     return map;
   }
 
@@ -581,6 +612,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       metadataJson: metadataJson == null && nullToAbsent
           ? const Value.absent()
           : Value(metadataJson),
+      pdfDarkStyle: Value(pdfDarkStyle),
     );
   }
 
@@ -608,6 +640,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       lastOpenedAt: serializer.fromJson<int?>(json['lastOpenedAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       metadataJson: serializer.fromJson<String?>(json['metadataJson']),
+      pdfDarkStyle: serializer.fromJson<PdfDarkStyle>(json['pdfDarkStyle']),
     );
   }
   @override
@@ -632,6 +665,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'lastOpenedAt': serializer.toJson<int?>(lastOpenedAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'metadataJson': serializer.toJson<String?>(metadataJson),
+      'pdfDarkStyle': serializer.toJson<PdfDarkStyle>(pdfDarkStyle),
     };
   }
 
@@ -654,6 +688,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<int?> lastOpenedAt = const Value.absent(),
     int? updatedAt,
     Value<String?> metadataJson = const Value.absent(),
+    PdfDarkStyle? pdfDarkStyle,
   }) => BookRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -673,6 +708,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
     updatedAt: updatedAt ?? this.updatedAt,
     metadataJson: metadataJson.present ? metadataJson.value : this.metadataJson,
+    pdfDarkStyle: pdfDarkStyle ?? this.pdfDarkStyle,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -712,6 +748,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       metadataJson: data.metadataJson.present
           ? data.metadataJson.value
           : this.metadataJson,
+      pdfDarkStyle: data.pdfDarkStyle.present
+          ? data.pdfDarkStyle.value
+          : this.pdfDarkStyle,
     );
   }
 
@@ -735,7 +774,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('metadataJson: $metadataJson')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('pdfDarkStyle: $pdfDarkStyle')
           ..write(')'))
         .toString();
   }
@@ -760,6 +800,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     lastOpenedAt,
     updatedAt,
     metadataJson,
+    pdfDarkStyle,
   );
   @override
   bool operator ==(Object other) =>
@@ -782,7 +823,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.addedAt == this.addedAt &&
           other.lastOpenedAt == this.lastOpenedAt &&
           other.updatedAt == this.updatedAt &&
-          other.metadataJson == this.metadataJson);
+          other.metadataJson == this.metadataJson &&
+          other.pdfDarkStyle == this.pdfDarkStyle);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -804,6 +846,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<int?> lastOpenedAt;
   final Value<int> updatedAt;
   final Value<String?> metadataJson;
+  final Value<PdfDarkStyle> pdfDarkStyle;
   final Value<int> rowid;
   const BooksCompanion({
     this.id = const Value.absent(),
@@ -824,6 +867,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.lastOpenedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.metadataJson = const Value.absent(),
+    this.pdfDarkStyle = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BooksCompanion.insert({
@@ -845,6 +889,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.lastOpenedAt = const Value.absent(),
     required int updatedAt,
     this.metadataJson = const Value.absent(),
+    this.pdfDarkStyle = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -873,6 +918,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<int>? lastOpenedAt,
     Expression<int>? updatedAt,
     Expression<String>? metadataJson,
+    Expression<String>? pdfDarkStyle,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -894,6 +940,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (metadataJson != null) 'metadata_json': metadataJson,
+      if (pdfDarkStyle != null) 'pdf_dark_style': pdfDarkStyle,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -917,6 +964,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<int?>? lastOpenedAt,
     Value<int>? updatedAt,
     Value<String?>? metadataJson,
+    Value<PdfDarkStyle>? pdfDarkStyle,
     Value<int>? rowid,
   }) {
     return BooksCompanion(
@@ -938,6 +986,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       metadataJson: metadataJson ?? this.metadataJson,
+      pdfDarkStyle: pdfDarkStyle ?? this.pdfDarkStyle,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1005,6 +1054,11 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (metadataJson.present) {
       map['metadata_json'] = Variable<String>(metadataJson.value);
     }
+    if (pdfDarkStyle.present) {
+      map['pdf_dark_style'] = Variable<String>(
+        $BooksTable.$converterpdfDarkStyle.toSql(pdfDarkStyle.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1032,6 +1086,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('lastOpenedAt: $lastOpenedAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('metadataJson: $metadataJson, ')
+          ..write('pdfDarkStyle: $pdfDarkStyle, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2948,6 +3003,1052 @@ class CollectionBooksCompanion extends UpdateCompanion<CollectionBookRow> {
   }
 }
 
+class $QuotesTable extends Quotes with TableInfo<$QuotesTable, QuoteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $QuotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES books (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _locatorJsonMeta = const VerificationMeta(
+    'locatorJson',
+  );
+  @override
+  late final GeneratedColumn<String> locatorJson = GeneratedColumn<String>(
+    'locator_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quoteTextMeta = const VerificationMeta(
+    'quoteText',
+  );
+  @override
+  late final GeneratedColumn<String> quoteText = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookId,
+    locatorJson,
+    quoteText,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'quotes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<QuoteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('locator_json')) {
+      context.handle(
+        _locatorJsonMeta,
+        locatorJson.isAcceptableOrUnknown(
+          data['locator_json']!,
+          _locatorJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_locatorJsonMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _quoteTextMeta,
+        quoteText.isAcceptableOrUnknown(data['text']!, _quoteTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quoteTextMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  QuoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QuoteRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      locatorJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}locator_json'],
+      )!,
+      quoteText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $QuotesTable createAlias(String alias) {
+    return $QuotesTable(attachedDatabase, alias);
+  }
+}
+
+class QuoteRow extends DataClass implements Insertable<QuoteRow> {
+  final String id;
+  final String bookId;
+  final String locatorJson;
+  final String quoteText;
+  final int createdAt;
+  final int updatedAt;
+  const QuoteRow({
+    required this.id,
+    required this.bookId,
+    required this.locatorJson,
+    required this.quoteText,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['book_id'] = Variable<String>(bookId);
+    map['locator_json'] = Variable<String>(locatorJson);
+    map['text'] = Variable<String>(quoteText);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  QuotesCompanion toCompanion(bool nullToAbsent) {
+    return QuotesCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      locatorJson: Value(locatorJson),
+      quoteText: Value(quoteText),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory QuoteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QuoteRow(
+      id: serializer.fromJson<String>(json['id']),
+      bookId: serializer.fromJson<String>(json['bookId']),
+      locatorJson: serializer.fromJson<String>(json['locatorJson']),
+      quoteText: serializer.fromJson<String>(json['quoteText']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bookId': serializer.toJson<String>(bookId),
+      'locatorJson': serializer.toJson<String>(locatorJson),
+      'quoteText': serializer.toJson<String>(quoteText),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  QuoteRow copyWith({
+    String? id,
+    String? bookId,
+    String? locatorJson,
+    String? quoteText,
+    int? createdAt,
+    int? updatedAt,
+  }) => QuoteRow(
+    id: id ?? this.id,
+    bookId: bookId ?? this.bookId,
+    locatorJson: locatorJson ?? this.locatorJson,
+    quoteText: quoteText ?? this.quoteText,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  QuoteRow copyWithCompanion(QuotesCompanion data) {
+    return QuoteRow(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      locatorJson: data.locatorJson.present
+          ? data.locatorJson.value
+          : this.locatorJson,
+      quoteText: data.quoteText.present ? data.quoteText.value : this.quoteText,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuoteRow(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('locatorJson: $locatorJson, ')
+          ..write('quoteText: $quoteText, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, bookId, locatorJson, quoteText, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QuoteRow &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.locatorJson == this.locatorJson &&
+          other.quoteText == this.quoteText &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class QuotesCompanion extends UpdateCompanion<QuoteRow> {
+  final Value<String> id;
+  final Value<String> bookId;
+  final Value<String> locatorJson;
+  final Value<String> quoteText;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const QuotesCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.locatorJson = const Value.absent(),
+    this.quoteText = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  QuotesCompanion.insert({
+    required String id,
+    required String bookId,
+    required String locatorJson,
+    required String quoteText,
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       bookId = Value(bookId),
+       locatorJson = Value(locatorJson),
+       quoteText = Value(quoteText),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<QuoteRow> custom({
+    Expression<String>? id,
+    Expression<String>? bookId,
+    Expression<String>? locatorJson,
+    Expression<String>? quoteText,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (locatorJson != null) 'locator_json': locatorJson,
+      if (quoteText != null) 'text': quoteText,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  QuotesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? bookId,
+    Value<String>? locatorJson,
+    Value<String>? quoteText,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return QuotesCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      locatorJson: locatorJson ?? this.locatorJson,
+      quoteText: quoteText ?? this.quoteText,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (locatorJson.present) {
+      map['locator_json'] = Variable<String>(locatorJson.value);
+    }
+    if (quoteText.present) {
+      map['text'] = Variable<String>(quoteText.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuotesCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('locatorJson: $locatorJson, ')
+          ..write('quoteText: $quoteText, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $VocabularyWordsTable extends VocabularyWords
+    with TableInfo<$VocabularyWordsTable, VocabularyWordRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VocabularyWordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordMeta = const VerificationMeta('word');
+  @override
+  late final GeneratedColumn<String> word = GeneratedColumn<String>(
+    'word',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordKeyMeta = const VerificationMeta(
+    'wordKey',
+  );
+  @override
+  late final GeneratedColumn<String> wordKey = GeneratedColumn<String>(
+    'word_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _meaningsJsonMeta = const VerificationMeta(
+    'meaningsJson',
+  );
+  @override
+  late final GeneratedColumn<String> meaningsJson = GeneratedColumn<String>(
+    'meanings_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sentenceMeta = const VerificationMeta(
+    'sentence',
+  );
+  @override
+  late final GeneratedColumn<String> sentence = GeneratedColumn<String>(
+    'sentence',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES books (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _bookTitleMeta = const VerificationMeta(
+    'bookTitle',
+  );
+  @override
+  late final GeneratedColumn<String> bookTitle = GeneratedColumn<String>(
+    'book_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _locatorJsonMeta = const VerificationMeta(
+    'locatorJson',
+  );
+  @override
+  late final GeneratedColumn<String> locatorJson = GeneratedColumn<String>(
+    'locator_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    word,
+    wordKey,
+    meaningsJson,
+    sentence,
+    bookId,
+    bookTitle,
+    locatorJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vocabulary_words';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VocabularyWordRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('word')) {
+      context.handle(
+        _wordMeta,
+        word.isAcceptableOrUnknown(data['word']!, _wordMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wordMeta);
+    }
+    if (data.containsKey('word_key')) {
+      context.handle(
+        _wordKeyMeta,
+        wordKey.isAcceptableOrUnknown(data['word_key']!, _wordKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wordKeyMeta);
+    }
+    if (data.containsKey('meanings_json')) {
+      context.handle(
+        _meaningsJsonMeta,
+        meaningsJson.isAcceptableOrUnknown(
+          data['meanings_json']!,
+          _meaningsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_meaningsJsonMeta);
+    }
+    if (data.containsKey('sentence')) {
+      context.handle(
+        _sentenceMeta,
+        sentence.isAcceptableOrUnknown(data['sentence']!, _sentenceMeta),
+      );
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    }
+    if (data.containsKey('book_title')) {
+      context.handle(
+        _bookTitleMeta,
+        bookTitle.isAcceptableOrUnknown(data['book_title']!, _bookTitleMeta),
+      );
+    }
+    if (data.containsKey('locator_json')) {
+      context.handle(
+        _locatorJsonMeta,
+        locatorJson.isAcceptableOrUnknown(
+          data['locator_json']!,
+          _locatorJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  VocabularyWordRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VocabularyWordRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      word: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}word'],
+      )!,
+      wordKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}word_key'],
+      )!,
+      meaningsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meanings_json'],
+      )!,
+      sentence: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sentence'],
+      ),
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      ),
+      bookTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_title'],
+      ),
+      locatorJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}locator_json'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $VocabularyWordsTable createAlias(String alias) {
+    return $VocabularyWordsTable(attachedDatabase, alias);
+  }
+}
+
+class VocabularyWordRow extends DataClass
+    implements Insertable<VocabularyWordRow> {
+  final String id;
+
+  /// As printed in the dictionary.
+  final String word;
+
+  /// Lower-case [word]: one entry per word.
+  final String wordKey;
+
+  /// JSON array of meanings (DATABASE_SCHEMA.md §5.8).
+  final String meaningsJson;
+  final String? sentence;
+
+  /// Null once the book is removed; the word stays.
+  final String? bookId;
+  final String? bookTitle;
+  final String? locatorJson;
+  final int createdAt;
+  final int updatedAt;
+  const VocabularyWordRow({
+    required this.id,
+    required this.word,
+    required this.wordKey,
+    required this.meaningsJson,
+    this.sentence,
+    this.bookId,
+    this.bookTitle,
+    this.locatorJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['word'] = Variable<String>(word);
+    map['word_key'] = Variable<String>(wordKey);
+    map['meanings_json'] = Variable<String>(meaningsJson);
+    if (!nullToAbsent || sentence != null) {
+      map['sentence'] = Variable<String>(sentence);
+    }
+    if (!nullToAbsent || bookId != null) {
+      map['book_id'] = Variable<String>(bookId);
+    }
+    if (!nullToAbsent || bookTitle != null) {
+      map['book_title'] = Variable<String>(bookTitle);
+    }
+    if (!nullToAbsent || locatorJson != null) {
+      map['locator_json'] = Variable<String>(locatorJson);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  VocabularyWordsCompanion toCompanion(bool nullToAbsent) {
+    return VocabularyWordsCompanion(
+      id: Value(id),
+      word: Value(word),
+      wordKey: Value(wordKey),
+      meaningsJson: Value(meaningsJson),
+      sentence: sentence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sentence),
+      bookId: bookId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bookId),
+      bookTitle: bookTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bookTitle),
+      locatorJson: locatorJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(locatorJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory VocabularyWordRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VocabularyWordRow(
+      id: serializer.fromJson<String>(json['id']),
+      word: serializer.fromJson<String>(json['word']),
+      wordKey: serializer.fromJson<String>(json['wordKey']),
+      meaningsJson: serializer.fromJson<String>(json['meaningsJson']),
+      sentence: serializer.fromJson<String?>(json['sentence']),
+      bookId: serializer.fromJson<String?>(json['bookId']),
+      bookTitle: serializer.fromJson<String?>(json['bookTitle']),
+      locatorJson: serializer.fromJson<String?>(json['locatorJson']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'word': serializer.toJson<String>(word),
+      'wordKey': serializer.toJson<String>(wordKey),
+      'meaningsJson': serializer.toJson<String>(meaningsJson),
+      'sentence': serializer.toJson<String?>(sentence),
+      'bookId': serializer.toJson<String?>(bookId),
+      'bookTitle': serializer.toJson<String?>(bookTitle),
+      'locatorJson': serializer.toJson<String?>(locatorJson),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  VocabularyWordRow copyWith({
+    String? id,
+    String? word,
+    String? wordKey,
+    String? meaningsJson,
+    Value<String?> sentence = const Value.absent(),
+    Value<String?> bookId = const Value.absent(),
+    Value<String?> bookTitle = const Value.absent(),
+    Value<String?> locatorJson = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+  }) => VocabularyWordRow(
+    id: id ?? this.id,
+    word: word ?? this.word,
+    wordKey: wordKey ?? this.wordKey,
+    meaningsJson: meaningsJson ?? this.meaningsJson,
+    sentence: sentence.present ? sentence.value : this.sentence,
+    bookId: bookId.present ? bookId.value : this.bookId,
+    bookTitle: bookTitle.present ? bookTitle.value : this.bookTitle,
+    locatorJson: locatorJson.present ? locatorJson.value : this.locatorJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  VocabularyWordRow copyWithCompanion(VocabularyWordsCompanion data) {
+    return VocabularyWordRow(
+      id: data.id.present ? data.id.value : this.id,
+      word: data.word.present ? data.word.value : this.word,
+      wordKey: data.wordKey.present ? data.wordKey.value : this.wordKey,
+      meaningsJson: data.meaningsJson.present
+          ? data.meaningsJson.value
+          : this.meaningsJson,
+      sentence: data.sentence.present ? data.sentence.value : this.sentence,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      bookTitle: data.bookTitle.present ? data.bookTitle.value : this.bookTitle,
+      locatorJson: data.locatorJson.present
+          ? data.locatorJson.value
+          : this.locatorJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VocabularyWordRow(')
+          ..write('id: $id, ')
+          ..write('word: $word, ')
+          ..write('wordKey: $wordKey, ')
+          ..write('meaningsJson: $meaningsJson, ')
+          ..write('sentence: $sentence, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookTitle: $bookTitle, ')
+          ..write('locatorJson: $locatorJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    word,
+    wordKey,
+    meaningsJson,
+    sentence,
+    bookId,
+    bookTitle,
+    locatorJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VocabularyWordRow &&
+          other.id == this.id &&
+          other.word == this.word &&
+          other.wordKey == this.wordKey &&
+          other.meaningsJson == this.meaningsJson &&
+          other.sentence == this.sentence &&
+          other.bookId == this.bookId &&
+          other.bookTitle == this.bookTitle &&
+          other.locatorJson == this.locatorJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class VocabularyWordsCompanion extends UpdateCompanion<VocabularyWordRow> {
+  final Value<String> id;
+  final Value<String> word;
+  final Value<String> wordKey;
+  final Value<String> meaningsJson;
+  final Value<String?> sentence;
+  final Value<String?> bookId;
+  final Value<String?> bookTitle;
+  final Value<String?> locatorJson;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const VocabularyWordsCompanion({
+    this.id = const Value.absent(),
+    this.word = const Value.absent(),
+    this.wordKey = const Value.absent(),
+    this.meaningsJson = const Value.absent(),
+    this.sentence = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.bookTitle = const Value.absent(),
+    this.locatorJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VocabularyWordsCompanion.insert({
+    required String id,
+    required String word,
+    required String wordKey,
+    required String meaningsJson,
+    this.sentence = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.bookTitle = const Value.absent(),
+    this.locatorJson = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       word = Value(word),
+       wordKey = Value(wordKey),
+       meaningsJson = Value(meaningsJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<VocabularyWordRow> custom({
+    Expression<String>? id,
+    Expression<String>? word,
+    Expression<String>? wordKey,
+    Expression<String>? meaningsJson,
+    Expression<String>? sentence,
+    Expression<String>? bookId,
+    Expression<String>? bookTitle,
+    Expression<String>? locatorJson,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (word != null) 'word': word,
+      if (wordKey != null) 'word_key': wordKey,
+      if (meaningsJson != null) 'meanings_json': meaningsJson,
+      if (sentence != null) 'sentence': sentence,
+      if (bookId != null) 'book_id': bookId,
+      if (bookTitle != null) 'book_title': bookTitle,
+      if (locatorJson != null) 'locator_json': locatorJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VocabularyWordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? word,
+    Value<String>? wordKey,
+    Value<String>? meaningsJson,
+    Value<String?>? sentence,
+    Value<String?>? bookId,
+    Value<String?>? bookTitle,
+    Value<String?>? locatorJson,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return VocabularyWordsCompanion(
+      id: id ?? this.id,
+      word: word ?? this.word,
+      wordKey: wordKey ?? this.wordKey,
+      meaningsJson: meaningsJson ?? this.meaningsJson,
+      sentence: sentence ?? this.sentence,
+      bookId: bookId ?? this.bookId,
+      bookTitle: bookTitle ?? this.bookTitle,
+      locatorJson: locatorJson ?? this.locatorJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (word.present) {
+      map['word'] = Variable<String>(word.value);
+    }
+    if (wordKey.present) {
+      map['word_key'] = Variable<String>(wordKey.value);
+    }
+    if (meaningsJson.present) {
+      map['meanings_json'] = Variable<String>(meaningsJson.value);
+    }
+    if (sentence.present) {
+      map['sentence'] = Variable<String>(sentence.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (bookTitle.present) {
+      map['book_title'] = Variable<String>(bookTitle.value);
+    }
+    if (locatorJson.present) {
+      map['locator_json'] = Variable<String>(locatorJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VocabularyWordsCompanion(')
+          ..write('id: $id, ')
+          ..write('word: $word, ')
+          ..write('wordKey: $wordKey, ')
+          ..write('meaningsJson: $meaningsJson, ')
+          ..write('sentence: $sentence, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookTitle: $bookTitle, ')
+          ..write('locatorJson: $locatorJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2958,6 +4059,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HighlightsTable highlights = $HighlightsTable(this);
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final $CollectionBooksTable collectionBooks = $CollectionBooksTable(
+    this,
+  );
+  late final $QuotesTable quotes = $QuotesTable(this);
+  late final $VocabularyWordsTable vocabularyWords = $VocabularyWordsTable(
     this,
   );
   late final Index idxBooksTitle = Index(
@@ -2996,6 +4101,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_collection_books_book',
     'CREATE INDEX idx_collection_books_book ON collection_books (book_id)',
   );
+  late final Index idxQuotesBookCreated = Index(
+    'idx_quotes_book_created',
+    'CREATE INDEX idx_quotes_book_created ON quotes (book_id, created_at)',
+  );
+  late final Index idxQuotesCreated = Index(
+    'idx_quotes_created',
+    'CREATE INDEX idx_quotes_created ON quotes (created_at)',
+  );
+  late final Index idxVocabularyCreated = Index(
+    'idx_vocabulary_created',
+    'CREATE INDEX idx_vocabulary_created ON vocabulary_words (created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3007,6 +4124,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     highlights,
     collections,
     collectionBooks,
+    quotes,
+    vocabularyWords,
     idxBooksTitle,
     idxBooksAddedAt,
     idxBooksLastOpenedAt,
@@ -3016,6 +4135,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxBookmarksBookCreated,
     idxHighlightsBookCreated,
     idxCollectionBooksBook,
+    idxQuotesBookCreated,
+    idxQuotesCreated,
+    idxVocabularyCreated,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3054,6 +4176,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('collection_books', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('quotes', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('vocabulary_words', kind: UpdateKind.update)],
+    ),
   ]);
 }
 
@@ -3076,6 +4212,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<int?> lastOpenedAt,
   required int updatedAt,
   Value<String?> metadataJson,
+  Value<PdfDarkStyle> pdfDarkStyle,
   Value<int> rowid,
 });
 typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
@@ -3097,6 +4234,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<int?> lastOpenedAt,
   Value<int> updatedAt,
   Value<String?> metadataJson,
+  Value<PdfDarkStyle> pdfDarkStyle,
   Value<int> rowid,
 });
 
@@ -3179,6 +4317,45 @@ final class $$BooksTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _collectionBooksRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$QuotesTable, List<QuoteRow>> _quotesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.quotes,
+    aliasName: 'books__id__quotes__book_id',
+  );
+
+  $$QuotesTableProcessedTableManager get quotesRefs {
+    final manager = $$QuotesTableTableManager(
+      $_db,
+      $_db.quotes,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_quotesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$VocabularyWordsTable, List<VocabularyWordRow>>
+  _vocabularyWordsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.vocabularyWords,
+    aliasName: 'books__id__vocabulary_words__book_id',
+  );
+
+  $$VocabularyWordsTableProcessedTableManager get vocabularyWordsRefs {
+    final manager = $$VocabularyWordsTableTableManager(
+      $_db,
+      $_db.vocabularyWords,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _vocabularyWordsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -3287,6 +4464,12 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<PdfDarkStyle, PdfDarkStyle, String>
+  get pdfDarkStyle => $composableBuilder(
+    column: $table.pdfDarkStyle,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
   Expression<bool> readingProgressEntriesRefs(
     Expression<bool> Function($$ReadingProgressEntriesTableFilterComposer f) f,
   ) {
@@ -3379,6 +4562,56 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
           }) => $$CollectionBooksTableFilterComposer(
             $db: $db,
             $table: $db.collectionBooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> quotesRefs(
+    Expression<bool> Function($$QuotesTableFilterComposer f) f,
+  ) {
+    final $$QuotesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.quotes,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuotesTableFilterComposer(
+            $db: $db,
+            $table: $db.quotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> vocabularyWordsRefs(
+    Expression<bool> Function($$VocabularyWordsTableFilterComposer f) f,
+  ) {
+    final $$VocabularyWordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.vocabularyWords,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VocabularyWordsTableFilterComposer(
+            $db: $db,
+            $table: $db.vocabularyWords,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3487,6 +4720,11 @@ class $$BooksTableOrderingComposer
     column: $table.metadataJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get pdfDarkStyle => $composableBuilder(
+    column: $table.pdfDarkStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -3571,6 +4809,12 @@ class $$BooksTableAnnotationComposer
     column: $table.metadataJson,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<PdfDarkStyle, String> get pdfDarkStyle =>
+      $composableBuilder(
+        column: $table.pdfDarkStyle,
+        builder: (column) => column,
+      );
 
   Expression<T> readingProgressEntriesRefs<T extends Object>(
     Expression<T> Function($$ReadingProgressEntriesTableAnnotationComposer a) f,
@@ -3672,6 +4916,56 @@ class $$BooksTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> quotesRefs<T extends Object>(
+    Expression<T> Function($$QuotesTableAnnotationComposer a) f,
+  ) {
+    final $$QuotesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.quotes,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuotesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.quotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> vocabularyWordsRefs<T extends Object>(
+    Expression<T> Function($$VocabularyWordsTableAnnotationComposer a) f,
+  ) {
+    final $$VocabularyWordsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.vocabularyWords,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VocabularyWordsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.vocabularyWords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$BooksTableTableManager
@@ -3692,6 +4986,8 @@ class $$BooksTableTableManager
             bool bookmarksRefs,
             bool highlightsRefs,
             bool collectionBooksRefs,
+            bool quotesRefs,
+            bool vocabularyWordsRefs,
           })
         > {
   $$BooksTableTableManager(_$AppDatabase db, $BooksTable table)
@@ -3725,6 +5021,7 @@ class $$BooksTableTableManager
                 Value<int?> lastOpenedAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<String?> metadataJson = const Value.absent(),
+                Value<PdfDarkStyle> pdfDarkStyle = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
@@ -3745,6 +5042,7 @@ class $$BooksTableTableManager
                 lastOpenedAt: lastOpenedAt,
                 updatedAt: updatedAt,
                 metadataJson: metadataJson,
+                pdfDarkStyle: pdfDarkStyle,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3767,6 +5065,7 @@ class $$BooksTableTableManager
                 Value<int?> lastOpenedAt = const Value.absent(),
                 required int updatedAt,
                 Value<String?> metadataJson = const Value.absent(),
+                Value<PdfDarkStyle> pdfDarkStyle = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
@@ -3787,6 +5086,7 @@ class $$BooksTableTableManager
                 lastOpenedAt: lastOpenedAt,
                 updatedAt: updatedAt,
                 metadataJson: metadataJson,
+                pdfDarkStyle: pdfDarkStyle,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3803,6 +5103,8 @@ class $$BooksTableTableManager
                 bookmarksRefs = false,
                 highlightsRefs = false,
                 collectionBooksRefs = false,
+                quotesRefs = false,
+                vocabularyWordsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -3811,6 +5113,8 @@ class $$BooksTableTableManager
                     if (bookmarksRefs) db.bookmarks,
                     if (highlightsRefs) db.highlights,
                     if (collectionBooksRefs) db.collectionBooks,
+                    if (quotesRefs) db.quotes,
+                    if (vocabularyWordsRefs) db.vocabularyWords,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -3895,6 +5199,42 @@ class $$BooksTableTableManager
                           referencedColumn: 'book_id',
                           typedResults: items,
                         ),
+                      if (quotesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          BookRow,
+                          $BooksTable,
+                          QuoteRow,
+                          $QuotesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._quotesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(db, table, p0).quotesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'book_id',
+                          typedResults: items,
+                        ),
+                      if (vocabularyWordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          BookRow,
+                          $BooksTable,
+                          VocabularyWordRow,
+                          $VocabularyWordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._vocabularyWordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).vocabularyWordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'book_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -3920,6 +5260,8 @@ typedef $$BooksTableProcessedTableManager =
         bool bookmarksRefs,
         bool highlightsRefs,
         bool collectionBooksRefs,
+        bool quotesRefs,
+        bool vocabularyWordsRefs,
       })
     >;
 typedef $$ReadingProgressEntriesTableCreateCompanionBuilder =
@@ -5635,6 +6977,766 @@ typedef $$CollectionBooksTableProcessedTableManager =
       CollectionBookRow,
       PrefetchHooks Function({bool collectionId, bool bookId})
     >;
+typedef $$QuotesTableCreateCompanionBuilder = QuotesCompanion Function({
+  required String id,
+  required String bookId,
+  required String locatorJson,
+  required String quoteText,
+  required int createdAt,
+  required int updatedAt,
+  Value<int> rowid,
+});
+typedef $$QuotesTableUpdateCompanionBuilder = QuotesCompanion Function({
+  Value<String> id,
+  Value<String> bookId,
+  Value<String> locatorJson,
+  Value<String> quoteText,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$QuotesTableReferences
+    extends BaseReferences<_$AppDatabase, $QuotesTable, QuoteRow> {
+  $$QuotesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) =>
+      db.books.createAlias('quotes__book_id__books__id');
+
+  $$BooksTableProcessedTableManager get bookId {
+    final $_column = $_itemColumn<String>('book_id')!;
+
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$QuotesTableFilterComposer
+    extends Composer<_$AppDatabase, $QuotesTable> {
+  $$QuotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get quoteText => $composableBuilder(
+    column: $table.quoteText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$QuotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $QuotesTable> {
+  $$QuotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get quoteText => $composableBuilder(
+    column: $table.quoteText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$QuotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $QuotesTable> {
+  $$QuotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get quoteText =>
+      $composableBuilder(column: $table.quoteText, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$QuotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $QuotesTable,
+          QuoteRow,
+          $$QuotesTableFilterComposer,
+          $$QuotesTableOrderingComposer,
+          $$QuotesTableAnnotationComposer,
+          $$QuotesTableCreateCompanionBuilder,
+          $$QuotesTableUpdateCompanionBuilder,
+          (QuoteRow, $$QuotesTableReferences),
+          QuoteRow,
+          PrefetchHooks Function({bool bookId})
+        > {
+  $$QuotesTableTableManager(_$AppDatabase db, $QuotesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$QuotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$QuotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$QuotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> bookId = const Value.absent(),
+                Value<String> locatorJson = const Value.absent(),
+                Value<String> quoteText = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QuotesCompanion(
+                id: id,
+                bookId: bookId,
+                locatorJson: locatorJson,
+                quoteText: quoteText,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String bookId,
+                required String locatorJson,
+                required String quoteText,
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => QuotesCompanion.insert(
+                id: id,
+                bookId: bookId,
+                locatorJson: locatorJson,
+                quoteText: quoteText,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$QuotesTable, QuoteRow>(table),
+                  $$QuotesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (bookId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.bookId,
+                        referencedTable: $$QuotesTableReferences._bookIdTable(
+                          db,
+                        ),
+                        referencedColumn: $$QuotesTableReferences
+                            ._bookIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$QuotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $QuotesTable,
+      QuoteRow,
+      $$QuotesTableFilterComposer,
+      $$QuotesTableOrderingComposer,
+      $$QuotesTableAnnotationComposer,
+      $$QuotesTableCreateCompanionBuilder,
+      $$QuotesTableUpdateCompanionBuilder,
+      (QuoteRow, $$QuotesTableReferences),
+      QuoteRow,
+      PrefetchHooks Function({bool bookId})
+    >;
+typedef $$VocabularyWordsTableCreateCompanionBuilder =
+    VocabularyWordsCompanion Function({
+      required String id,
+      required String word,
+      required String wordKey,
+      required String meaningsJson,
+      Value<String?> sentence,
+      Value<String?> bookId,
+      Value<String?> bookTitle,
+      Value<String?> locatorJson,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$VocabularyWordsTableUpdateCompanionBuilder =
+    VocabularyWordsCompanion Function({
+      Value<String> id,
+      Value<String> word,
+      Value<String> wordKey,
+      Value<String> meaningsJson,
+      Value<String?> sentence,
+      Value<String?> bookId,
+      Value<String?> bookTitle,
+      Value<String?> locatorJson,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$VocabularyWordsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $VocabularyWordsTable,
+          VocabularyWordRow
+        > {
+  $$VocabularyWordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) =>
+      db.books.createAlias('vocabulary_words__book_id__books__id');
+
+  $$BooksTableProcessedTableManager? get bookId {
+    final $_column = $_itemColumn<String>('book_id');
+    if ($_column == null) return null;
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$VocabularyWordsTableFilterComposer
+    extends Composer<_$AppDatabase, $VocabularyWordsTable> {
+  $$VocabularyWordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get word => $composableBuilder(
+    column: $table.word,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wordKey => $composableBuilder(
+    column: $table.wordKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meaningsJson => $composableBuilder(
+    column: $table.meaningsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sentence => $composableBuilder(
+    column: $table.sentence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookTitle => $composableBuilder(
+    column: $table.bookTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VocabularyWordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $VocabularyWordsTable> {
+  $$VocabularyWordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get word => $composableBuilder(
+    column: $table.word,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get wordKey => $composableBuilder(
+    column: $table.wordKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get meaningsJson => $composableBuilder(
+    column: $table.meaningsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sentence => $composableBuilder(
+    column: $table.sentence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookTitle => $composableBuilder(
+    column: $table.bookTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VocabularyWordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VocabularyWordsTable> {
+  $$VocabularyWordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get word =>
+      $composableBuilder(column: $table.word, builder: (column) => column);
+
+  GeneratedColumn<String> get wordKey =>
+      $composableBuilder(column: $table.wordKey, builder: (column) => column);
+
+  GeneratedColumn<String> get meaningsJson => $composableBuilder(
+    column: $table.meaningsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sentence =>
+      $composableBuilder(column: $table.sentence, builder: (column) => column);
+
+  GeneratedColumn<String> get bookTitle =>
+      $composableBuilder(column: $table.bookTitle, builder: (column) => column);
+
+  GeneratedColumn<String> get locatorJson => $composableBuilder(
+    column: $table.locatorJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VocabularyWordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VocabularyWordsTable,
+          VocabularyWordRow,
+          $$VocabularyWordsTableFilterComposer,
+          $$VocabularyWordsTableOrderingComposer,
+          $$VocabularyWordsTableAnnotationComposer,
+          $$VocabularyWordsTableCreateCompanionBuilder,
+          $$VocabularyWordsTableUpdateCompanionBuilder,
+          (VocabularyWordRow, $$VocabularyWordsTableReferences),
+          VocabularyWordRow,
+          PrefetchHooks Function({bool bookId})
+        > {
+  $$VocabularyWordsTableTableManager(
+    _$AppDatabase db,
+    $VocabularyWordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VocabularyWordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VocabularyWordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VocabularyWordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> word = const Value.absent(),
+                Value<String> wordKey = const Value.absent(),
+                Value<String> meaningsJson = const Value.absent(),
+                Value<String?> sentence = const Value.absent(),
+                Value<String?> bookId = const Value.absent(),
+                Value<String?> bookTitle = const Value.absent(),
+                Value<String?> locatorJson = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VocabularyWordsCompanion(
+                id: id,
+                word: word,
+                wordKey: wordKey,
+                meaningsJson: meaningsJson,
+                sentence: sentence,
+                bookId: bookId,
+                bookTitle: bookTitle,
+                locatorJson: locatorJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String word,
+                required String wordKey,
+                required String meaningsJson,
+                Value<String?> sentence = const Value.absent(),
+                Value<String?> bookId = const Value.absent(),
+                Value<String?> bookTitle = const Value.absent(),
+                Value<String?> locatorJson = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => VocabularyWordsCompanion.insert(
+                id: id,
+                word: word,
+                wordKey: wordKey,
+                meaningsJson: meaningsJson,
+                sentence: sentence,
+                bookId: bookId,
+                bookTitle: bookTitle,
+                locatorJson: locatorJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VocabularyWordsTable, VocabularyWordRow>(table),
+                  $$VocabularyWordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (bookId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.bookId,
+                        referencedTable: $$VocabularyWordsTableReferences
+                            ._bookIdTable(db),
+                        referencedColumn: $$VocabularyWordsTableReferences
+                            ._bookIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$VocabularyWordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VocabularyWordsTable,
+      VocabularyWordRow,
+      $$VocabularyWordsTableFilterComposer,
+      $$VocabularyWordsTableOrderingComposer,
+      $$VocabularyWordsTableAnnotationComposer,
+      $$VocabularyWordsTableCreateCompanionBuilder,
+      $$VocabularyWordsTableUpdateCompanionBuilder,
+      (VocabularyWordRow, $$VocabularyWordsTableReferences),
+      VocabularyWordRow,
+      PrefetchHooks Function({bool bookId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5654,4 +7756,8 @@ class $AppDatabaseManager {
       $$CollectionsTableTableManager(_db, _db.collections);
   $$CollectionBooksTableTableManager get collectionBooks =>
       $$CollectionBooksTableTableManager(_db, _db.collectionBooks);
+  $$QuotesTableTableManager get quotes =>
+      $$QuotesTableTableManager(_db, _db.quotes);
+  $$VocabularyWordsTableTableManager get vocabularyWords =>
+      $$VocabularyWordsTableTableManager(_db, _db.vocabularyWords);
 }

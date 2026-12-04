@@ -233,6 +233,8 @@ void main() {
         ),
       );
       await collections.addBookToCollection('col', 'book-b');
+      await DriftBookRepository(source.db)
+          .updatePdfDarkStyle('book-b', PdfDarkStyle.keepColors);
       final path = await exportFrom(source, BackupType.full);
 
       final service = restorer(target);
@@ -247,6 +249,10 @@ void main() {
       expect(
         after.books.map((b) => (b.id, b.title, b.fileChecksum, b.coverPath)),
         before.books.map((b) => (b.id, b.title, b.fileChecksum, b.coverPath)),
+      );
+      expect(
+        {for (final b in after.books) b.id: b.pdfDarkStyle},
+        {'book-a': PdfDarkStyle.invertAll, 'book-b': PdfDarkStyle.keepColors},
       );
       expect(after.progress.single.locator, before.progress.single.locator);
       expect(after.progress.single.progression, 0.5);

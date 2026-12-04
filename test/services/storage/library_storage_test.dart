@@ -103,6 +103,26 @@ void main() {
     );
   });
 
+  test('deletes single book files, and only under books/', () async {
+    final cover = ManagedPath.parse('books/b1/cover.png');
+    await storage.file(cover).create(recursive: true);
+    await storage.deleteBookFile(cover);
+    expect(await storage.exists(cover), isFalse);
+    await storage.deleteBookFile(cover); // Idempotent.
+
+    final area = await storage.createStagingArea();
+    final staged = storage.stagedFile(area, 'x.png');
+    expect(staged.isWithin(area), isTrue);
+    expect(
+      storage.deleteBookFile(staged),
+      throwsStorageError(StorageErrorKind.unsafePath),
+    );
+    expect(
+      () => storage.stagedFile(ManagedPath.parse('books/b1'), 'x.png'),
+      throwsStorageError(StorageErrorKind.unsafePath),
+    );
+  });
+
   test('missing files are reported, not thrown', () async {
     final path = storage.publicationPath('gone', PublicationFormat.epub);
     expect(await storage.exists(path), isFalse);
@@ -131,21 +151,14 @@ void main() {
     expect(await Directory('${root.path}/books/drop').exists(), isFalse);
   });
 
-  test(
-    'staging cleanup removes only entries older than the threshold',
-    () async {
-      final area = await storage.createStagingArea();
-      await storage.copyIntoStaging(source, area, 'partial.epub');
+  test('startup cleanup removes every staging entry', () async {
+    final area = await storage.createStagingArea();
+    await storage.copyIntoStaging(source, area, 'partial.epub');
+    await storage.createStagingArea();
 
-      final fresh = await storage.cleanUpStaging(now: DateTime.now());
-      expect((fresh.removed, fresh.kept), (0, 1));
-
-      final old = await storage.cleanUpStaging(
-        now: DateTime.now().add(const Duration(hours: 2)),
-      );
-      expect((old.removed, old.kept, old.failed), (1, 0, 0));
-      expect(await Directory('${root.path}/staging').list().toList(), isEmpty);
-      expect(await Directory('${root.path}/books').exists(), isTrue);
-    },
-  );
+    final cleanup = await storage.clearStaging();
+    expect((cleanup.removed, cleanup.failed), (2, 0));
+    expect(await Directory('${root.path}/staging').list().toList(), isEmpty);
+    expect(await Directory('${root.path}/books').exists(), isTrue);
+  });
 }

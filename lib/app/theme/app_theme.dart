@@ -10,6 +10,34 @@ abstract final class AppTheme {
   static final ThemeData light = _build(AppColorTokens.light, Brightness.light);
   static final ThemeData dark = _build(AppColorTokens.dark, Brightness.dark);
 
+  static final Map<(Color, Color), ThemeData> _readingChrome = {};
+
+  /// Theme for the reader's bars over a reading page with [page] and [text]
+  /// colours, so the bars and the page read as one surface in every reading
+  /// theme (UI/UX §7.3).
+  static ThemeData readingChrome({required Color page, required Color text}) {
+    return _readingChrome.putIfAbsent((page, text), () {
+      final brightness = ThemeData.estimateBrightnessForColor(page);
+      final base = brightness == Brightness.dark
+          ? AppColorTokens.dark
+          : AppColorTokens.light;
+      return _build(
+        base.copyWith(
+          background: page,
+          surface: page,
+          surfaceElevated: page,
+          textPrimary: text,
+          textSecondary: text.withValues(alpha: 0.75),
+          textTertiary: text.withValues(alpha: 0.6),
+          border: text.withValues(alpha: 0.2),
+          accent: text,
+          onAccent: page,
+        ),
+        brightness,
+      );
+    });
+  }
+
   static ThemeData _build(AppColorTokens colors, Brightness brightness) {
     final scheme = ColorScheme(
       brightness: brightness,
@@ -49,6 +77,7 @@ abstract final class AppTheme {
       snackBarTheme: AppComponentThemes.snackBar(colors, text),
       dialogTheme: AppComponentThemes.dialog(colors, text),
       bottomSheetTheme: AppComponentThemes.bottomSheet(colors),
+      sliderTheme: AppComponentThemes.slider(colors, text),
     );
   }
 }

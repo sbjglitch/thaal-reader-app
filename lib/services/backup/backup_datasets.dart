@@ -126,6 +126,7 @@ Map<String, Object?> _book(Book book, BackupBookFiles? files) {
         : _time(book.lastOpenedAt!),
     'updatedAt': _time(book.updatedAt),
     'metadata': _json(book.metadataJson),
+    'pdfDarkStyle': book.pdfDarkStyle.wireName,
   };
 }
 

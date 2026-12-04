@@ -1,18 +1,24 @@
 package com.sbjglitch.thaal
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
+import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -20,6 +26,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterFragmentActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    private val pdfSessions = PdfPageSessions(mainHandler)
 
     private var pendingSave: PendingSave? = null
 
@@ -33,6 +40,122 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)
             .setMethodCallHandler(::onBackupCall)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BRIGHTNESS_CHANNEL)
+            .setMethodCallHandler(::onBrightnessCall)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PDF_PAGES_CHANNEL)
+            .setMethodCallHandler(::onPdfPagesCall)
+    }
+
+    // Draws PDF pages for choosing a book cover. Android's own PdfRenderer,
+    // so no library is added; it reads the app's private copy of the book.
+    private fun onPdfPagesCall(call: MethodCall, result: MethodChannel.Result) {
+        if (pdfSessions.handles(call.method)) {
+            pdfSessions.onCall(call, result)
+            return
+        }
+        val path = call.argument<String>("path")
+        if (path == null || (call.method != "pageCount" && call.method != "renderPage")) {
+            result.notImplemented()
+            return
+        }
+        val page = call.argument<Int>("page")
+        val output = call.argument<String>("output")
+        val width = call.argument<Int>("width")
+        if (call.method == "renderPage" && (page == null || output == null || width == null)) {
+            result.error("bad_arguments", null, null)
+            return
+        }
+        io.execute {
+            val outcome =
+                try {
+                    openPdf(File(path)) { renderer ->
+                        if (call.method == "pageCount") {
+                            Result.success(renderer.pageCount)
+                        } else {
+                            renderPage(renderer, page!!, File(output!!), width!!)
+                            Result.success(null)
+                        }
+                    }
+                } catch (error: Throwable) {
+                    Result.failure(error)
+                }
+            mainHandler.post {
+                outcome.fold(
+                    onSuccess = { value -> result.success(value) },
+                    onFailure = { error ->
+                        // No message: it could contain the file location.
+                        val code =
+                            when (error) {
+                                is SecurityException -> "protected"
+                                is IndexOutOfBoundsException,
+                                is IllegalArgumentException,
+                                -> "bad_page"
+                                is OutOfMemoryError -> "too_large"
+                                else -> "unreadable"
+                            }
+                        result.error(code, null, null)
+                    },
+                )
+            }
+        }
+    }
+
+    private fun <T> openPdf(file: File, body: (PdfRenderer) -> T): T =
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use(body)
+        }
+
+    private fun renderPage(renderer: PdfRenderer, index: Int, output: File, width: Int) {
+        if (index !in 0 until renderer.pageCount) throw IndexOutOfBoundsException()
+        renderer.openPage(index).use { page ->
+            // Keeps the page's shape; very tall pages are capped in height.
+            var targetWidth = width.coerceIn(1, MAX_PAGE_PIXELS)
+            var targetHeight = (targetWidth.toLong() * page.height / page.width).toInt()
+            if (targetHeight > MAX_PAGE_PIXELS) {
+                targetWidth = (targetWidth.toLong() * MAX_PAGE_PIXELS / targetHeight).toInt()
+                targetHeight = MAX_PAGE_PIXELS
+            }
+            val bitmap =
+                Bitmap.createBitmap(
+                    targetWidth.coerceAtLeast(1),
+                    targetHeight.coerceAtLeast(1),
+                    Bitmap.Config.ARGB_8888,
+                )
+            try {
+                // PDF pages are transparent where nothing is drawn.
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                try {
+                    FileOutputStream(output).use { out ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                            throw IOException("compress failed")
+                        }
+                    }
+                } catch (error: IOException) {
+                    output.delete()
+                    throw error
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    // Sets this window's brightness only; the system setting is untouched,
+    // so no permission is needed. A null level hands control back to the
+    // system (and to auto-brightness, if it is on).
+    private fun onBrightnessCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method != "setBrightness") {
+            result.notImplemented()
+            return
+        }
+        val level = (call.arguments as? Number)?.toFloat()
+        val attributes = window.attributes
+        attributes.screenBrightness =
+            level?.coerceIn(MIN_BRIGHTNESS, 1f)
+                ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = attributes
+        result.success(null)
     }
 
     private fun onBackupCall(call: MethodCall, result: MethodChannel.Result) {
@@ -127,6 +250,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         io.shutdown()
+        pdfSessions.dispose()
         super.onDestroy()
     }
 
@@ -138,6 +262,15 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val BACKUP_CHANNEL = "com.sbjglitch.thaal/backup"
+        const val BRIGHTNESS_CHANNEL = "com.sbjglitch.thaal/brightness"
+        const val PDF_PAGES_CHANNEL = "com.sbjglitch.thaal/pdf_pages"
+
+        // Longest side of a drawn page: bounds memory for odd page shapes.
+        const val MAX_PAGE_PIXELS = 2400
+
+        // Some screens go fully dark at 0, which would leave the reader
+        // unreadable; the app's own minimum is higher still.
+        const val MIN_BRIGHTNESS = 0.01f
 
         // A specific type such as application/zip makes some providers
         // append their own extension; octet-stream keeps ".readerbackup".
