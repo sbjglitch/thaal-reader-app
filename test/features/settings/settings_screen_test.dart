@@ -9,7 +9,9 @@ import 'package:thaal/domain/entities/app_preferences.dart';
 import 'package:thaal/features/settings/application/app_theme_controller.dart';
 import 'package:thaal/features/settings/presentation/settings_screen.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 
 /// A store whose writes fail.
 class _FailingStore extends AppPreferencesStore {
@@ -57,6 +59,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.text('Appearance'), findsOneWidget);
+    await expectAccessible(tester);
     for (final label in ['System', 'Light', 'Dark']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -129,5 +132,25 @@ void main() {
     await pump(tester);
     await tester.pumpAndSettle();
     expect(find.text('Dark'), findsOneWidget);
+  });
+
+  testWidgets('on a tablet the settings keep to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expectReadableWidth(tester, find.byType(ListTile));
+  });
+
+  testWidgets('fits a phone in landscape', (tester) async {
+    useLandscapePhone(tester);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.byType(ListTile).first).dx,
+      greaterThanOrEqualTo(landscapeCutout),
+    );
   });
 }

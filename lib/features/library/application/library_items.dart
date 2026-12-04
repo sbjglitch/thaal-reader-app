@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../domain/entities/book.dart';
+import '../../../domain/entities/enums.dart';
 
 /// A book as shown in the library, with its file availability resolved.
 final class LibraryItem {
@@ -48,5 +49,42 @@ final libraryItemsProvider = StreamProvider<List<LibraryItem>>((ref) {
           );
         }),
     ]);
+  });
+});
+
+/// The book for the library's "Continue reading" card (UI/UX §7.1): the
+/// most recently opened book still being read whose file is present, or
+/// null when there is none. Pure, so it is unit-tested directly.
+LibraryItem? continueReadingItem(List<LibraryItem> items) {
+  LibraryItem? latest;
+  for (final item in items) {
+    final opened = item.book.lastOpenedAt;
+    if (opened == null ||
+        !item.fileAvailable ||
+        item.book.readingStatus != ReadingStatus.reading) {
+      continue;
+    }
+    final latestOpened = latest?.book.lastOpenedAt;
+    if (latestOpened == null || opened.isAfter(latestOpened)) latest = item;
+  }
+  return latest;
+}
+
+/// The "Continue reading" book, from the whole library; the screen hides
+/// the card while a search or filter is on.
+final continueReadingProvider = Provider<LibraryItem?>(
+  (ref) => continueReadingItem(ref.watch(libraryItemsProvider).value ?? []),
+);
+
+/// The book with [bookId], or null once it is no longer in the library.
+final libraryItemProvider = Provider.family<AsyncValue<LibraryItem?>, String>((
+  ref,
+  bookId,
+) {
+  return ref.watch(libraryItemsProvider).whenData((items) {
+    for (final item in items) {
+      if (item.book.id == bookId) return item;
+    }
+    return null;
   });
 });

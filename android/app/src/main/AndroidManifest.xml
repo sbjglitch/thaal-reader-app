@@ -46,6 +46,12 @@
         <service
             android:name="dk.nota.flutterreadium.PluginMediaService"
             tools:node="remove"/>
+        <!-- Media3's Bluetooth check for media playback, which Reado does
+             not do. Only the system could open it (BLUETOOTH_PRIVILEGED),
+             but an unused exported screen is better left out. -->
+        <activity
+            android:name="androidx.media3.session.BluetoothValidationActivity"
+            tools:node="remove"/>
         <!-- No WebView usage metrics or Safe Browsing lookups: the reader's
              WebView only shows local publications. -->
         <meta-data

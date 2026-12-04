@@ -15,7 +15,9 @@ import 'package:thaal/features/library/presentation/cover_actions.dart';
 import 'package:thaal/services/import/document_picker.dart';
 import 'package:thaal/services/library/book_cover_service.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
+import '../../support/large_text.dart';
 
 class _FakeCovers implements BookCoverService {
   bool pagesSupported = true;
@@ -272,6 +274,7 @@ void main() {
 
       final previews = covers.previews!;
       expect(find.text('Choose a page'), findsOneWidget);
+      await expectAccessible(tester);
       expect(find.text('Page 1 of 5'), findsOneWidget);
       expect(
         tester
@@ -332,5 +335,24 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('the options and page chooser fit a small phone', (tester) async {
+    useSmallPhoneWithLargeText(tester);
+    await openSheet(
+      tester,
+      _book(
+        format: PublicationFormat.pdf,
+        cover: 'books/book-1/custom-cover-1.png',
+      ),
+    );
+    expect(find.text('Go back to the title cover'), findsOneWidget);
+    await tester.ensureVisible(find.text('Use a page from the PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use a page from the PDF'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Page 1 of 5'), findsOneWidget);
+    expect(find.text('Use page 1'), findsOneWidget);
   });
 }

@@ -8,8 +8,10 @@ import 'package:thaal/domain/repositories/book_repository.dart';
 import 'package:thaal/features/library/application/library_items.dart';
 import 'package:thaal/features/library/presentation/edit_book_screen.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 
 typedef _Saved = ({String title, List<String> authors, String? language});
 
@@ -92,6 +94,8 @@ void main() {
     await pump(tester);
 
     expect(find.widgetWithText(TextField, 'Sample Book'), findsOneWidget);
+    // Text fields take a long press.
+    await expectAccessible(tester, tapTargetSize: false);
     expect(find.widgetWithText(TextField, 'A. Author'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'B. Author'), findsOneWidget);
     expect(find.text('English (en-US)'), findsOneWidget);
@@ -272,5 +276,13 @@ void main() {
     await pump(tester);
     expect(tester.takeException(), isNull);
     expect(find.text('Add author'), findsOneWidget);
+  });
+
+  testWidgets('on a tablet the form keeps to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    await pump(tester);
+    expectReadableWidth(tester, find.byType(TextField));
   });
 }

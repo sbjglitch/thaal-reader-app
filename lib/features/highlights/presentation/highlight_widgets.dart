@@ -279,18 +279,28 @@ class _EditorState extends ConsumerState<_Editor> {
           const SizedBox(height: AppSpacing.space12),
           Row(
             children: [
-              TextButton.icon(
-                onPressed: _saving ? null : _delete,
-                icon: Icon(Icons.delete_outline, color: colors.danger),
-                label: Text('Delete', style: TextStyle(color: colors.danger)),
-              ),
-              if (selected != null)
-                TextButton.icon(
-                  onPressed: () => _copy(selected),
-                  icon: Icon(_copied ? Icons.check : Icons.copy),
-                  label: Text(_copied ? 'Copied' : 'Copy text'),
+              // Wraps onto two lines on a narrow screen with large text.
+              Expanded(
+                child: Wrap(
+                  children: [
+                    TextButton.icon(
+                      onPressed: _saving ? null : _delete,
+                      icon: Icon(Icons.delete_outline, color: colors.danger),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(color: colors.danger),
+                      ),
+                    ),
+                    if (selected != null)
+                      TextButton.icon(
+                        onPressed: () => _copy(selected),
+                        icon: Icon(_copied ? Icons.check : Icons.copy),
+                        label: Text(_copied ? 'Copied' : 'Copy text'),
+                      ),
+                  ],
                 ),
-              const Spacer(),
+              ),
+              const SizedBox(width: AppSpacing.space8),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: const Text('Save'),
@@ -327,21 +337,31 @@ class _ColorChoice extends StatelessWidget {
         child: InkResponse(
           onTap: onSelected,
           radius: 24,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.tint,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? colors.textPrimary : colors.border,
-                width: selected ? 2 : 1,
+          // A 48-point touch area around the 40-point colour.
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color.tint,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? colors.textPrimary : colors.border,
+                    width: selected ? 2 : 1,
+                  ),
+                ),
+                // A check, not only the border, marks the choice.
+                child: selected
+                    ? const Icon(
+                        Icons.check,
+                        size: 20,
+                        color: Color(0xFF17191C),
+                      )
+                    : null,
               ),
             ),
-            // A check, not only the border, marks the choice.
-            child: selected
-                ? const Icon(Icons.check, size: 20, color: Color(0xFF17191C))
-                : null,
           ),
         ),
       ),

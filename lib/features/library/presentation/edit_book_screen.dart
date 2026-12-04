@@ -7,10 +7,10 @@ import '../../../core/utils/languages.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../domain/entities/book.dart';
 import '../application/book_editing.dart';
 import '../application/library_items.dart';
-import 'book_details_screen.dart';
 
 /// Edits a book's title, authors and language (UI/UX §7.1). Changes are
 /// saved together with Save; leaving with unsaved changes asks first.
@@ -219,87 +219,92 @@ class _EditBookFormState extends ConsumerState<_EditBookForm> {
             const SizedBox(width: AppSpacing.space8),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenEdge,
-            AppSpacing.space16,
-            AppSpacing.screenEdge,
-            AppSpacing.space32,
-          ),
-          children: [
-            TextField(
-              controller: _title,
-              enabled: !_saving,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.next,
-              maxLines: null,
-              decoration: InputDecoration(
-                labelText: 'Title',
-                errorText: _titleValid ? null : 'Enter a title',
+        body: ReadableWidth(
+          builder: (_, sides) => ListView(
+            padding:
+                sides +
+                const EdgeInsets.fromLTRB(
+                  AppSpacing.screenEdge,
+                  AppSpacing.space16,
+                  AppSpacing.screenEdge,
+                  AppSpacing.space32,
+                ),
+            children: [
+              TextField(
+                controller: _title,
+                enabled: !_saving,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                maxLines: null,
+                decoration: InputDecoration(
+                  labelText: 'Title',
+                  errorText: _titleValid ? null : 'Enter a title',
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.space24),
-            Text('Authors', style: text.titleSmall),
-            const SizedBox(height: AppSpacing.space8),
-            for (final (index, controller) in _authors.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.space8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: controller,
-                        enabled: !_saving,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          hintText: 'Author name',
-                          labelText: _authors.length == 1
-                              ? null
-                              : 'Author ${index + 1}',
+              const SizedBox(height: AppSpacing.space24),
+              Text('Authors', style: text.titleSmall),
+              const SizedBox(height: AppSpacing.space8),
+              for (final (index, controller) in _authors.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          enabled: !_saving,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            hintText: 'Author name',
+                            labelText: _authors.length == 1
+                                ? null
+                                : 'Author ${index + 1}',
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Remove author ${index + 1}',
-                      icon: const Icon(Icons.remove_circle_outline),
-                      color: colors.textSecondary,
-                      onPressed:
-                          _saving ||
-                              (_authors.length == 1 && controller.text.isEmpty)
-                          ? null
-                          : () => _removeAuthor(index),
-                    ),
-                  ],
-                ),
-              ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                // Lines the icon up with the fields above.
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsetsDirectional.only(
-                    end: AppSpacing.space12,
+                      IconButton(
+                        tooltip: 'Remove author ${index + 1}',
+                        icon: const Icon(Icons.remove_circle_outline),
+                        color: colors.textSecondary,
+                        onPressed:
+                            _saving ||
+                                (_authors.length == 1 &&
+                                    controller.text.isEmpty)
+                            ? null
+                            : () => _removeAuthor(index),
+                      ),
+                    ],
                   ),
                 ),
-                onPressed: _saving ? null : _addAuthor,
-                icon: const Icon(Icons.add),
-                label: const Text('Add author'),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  // Lines the icon up with the fields above.
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.space12,
+                    ),
+                  ),
+                  onPressed: _saving ? null : _addAuthor,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add author'),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.space16),
-            Text('Language', style: text.titleSmall),
-            const SizedBox(height: AppSpacing.space4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              enabled: !_saving,
-              title: Text(
-                language == null ? 'Not set' : languageLabel(language),
+              const SizedBox(height: AppSpacing.space16),
+              Text('Language', style: text.titleSmall),
+              const SizedBox(height: AppSpacing.space4),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !_saving,
+                title: Text(
+                  language == null ? 'Not set' : languageLabel(language),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _chooseLanguage,
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _chooseLanguage,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

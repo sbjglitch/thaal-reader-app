@@ -9,6 +9,7 @@ import '../../../app/theme/app_text_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../domain/entities/reading_data.dart';
 import '../../bookmarks/presentation/bookmark_widgets.dart';
 import '../../dictionary/presentation/look_up_sheet.dart';
@@ -37,17 +38,20 @@ class VocabularyList extends ConsumerWidget {
                   'While reading, select a word, choose Look up, then save '
                   'it to keep it here with its meaning.',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: AppSpacing.space24),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const Divider(
-                indent: AppSpacing.screenEdge,
-                endIndent: AppSpacing.screenEdge,
-              ),
-              itemBuilder: (context, index) => VocabularyTile(
-                key: ValueKey(list[index].word.id),
-                entry: list[index],
-                onTap: () => showVocabularyWord(context, ref, list[index]),
+          : ReadableWidth(
+              builder: (_, sides) => ListView.separated(
+                padding:
+                    sides + const EdgeInsets.only(bottom: AppSpacing.space24),
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const Divider(
+                  indent: AppSpacing.screenEdge,
+                  endIndent: AppSpacing.screenEdge,
+                ),
+                itemBuilder: (context, index) => VocabularyTile(
+                  key: ValueKey(list[index].word.id),
+                  entry: list[index],
+                  onTap: () => showVocabularyWord(context, ref, list[index]),
+                ),
               ),
             ),
     );

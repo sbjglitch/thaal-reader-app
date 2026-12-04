@@ -1,6 +1,6 @@
 # Android Release Guide
 
-How to build, sign and publish Thaal for Android, with draft store and
+How to build, sign and publish Reado for Android, with draft store and
 privacy text. iOS release steps belong to Milestone 8.
 
 ## 1. One-time setup: the upload key
@@ -60,6 +60,19 @@ phone; Google Play rejects such uploads.
     (an internal AndroidX permission) should be listed. Re-check after
     upgrading `flutter_readium`: its manifest declares network and media
     permissions that `android/app/src/main/AndroidManifest.xml` removes.
+
+    Also list the components other apps can open:
+
+    ```bash
+    "$(ls -d ~/Library/Android/sdk/build-tools/*/ | tail -1)aapt2" dump xmltree --file AndroidManifest.xml build/app/outputs/flutter-apk/app-release.apk | grep -B2 'exported(0x01010010)=true'
+    ```
+
+    Only `MainActivity` and AndroidX's `ProfileInstallReceiver` (which
+    needs the `DUMP` permission) should be exported. The plugin's media
+    service and Media3's `BluetoothValidationActivity` are removed in the
+    manifest. The `<queries>` entries (text processing, the document
+    picker, text-to-speech engines) only let the app see which apps
+    handle those; they are not permissions.
 6.  Upload to the **internal testing** track first, then closed testing,
     before production.
 
@@ -68,7 +81,7 @@ phone; Google Play rejects such uploads.
 | Item | Value |
 |---|---|
 | Application ID | `com.sbjglitch.thaal` |
-| App name | Thaal |
+| App name | Reado |
 | Version | from `pubspec.yaml` |
 | minSdk / compileSdk | 24 / 37 |
 | targetSdk | Flutter default |
@@ -86,21 +99,25 @@ phone; Google Play rejects such uploads.
 
 **Full description:**
 
-> Thaal is a calm, private reader for the EPUB and PDF books you already
+> Reado is a calm, private reader for the EPUB and PDF books you already
 > have.
 >
 > - Import EPUB and PDF files from your phone.
 > - Read offline with your choice of theme, text size and layout.
 > - Pick up where you left off: your reading position is saved.
 > - Add bookmarks, and highlight passages and write notes in EPUB books.
-> - Organise your library with search, sorting, filters and collections.
+> - Save quotes, and look up words in the built-in offline English
+>   dictionary; keep the ones you want to learn in a vocabulary list.
+>   In PDF books, select text to look it up, quote or copy it.
+> - Organise your library with search, sorting, filters and collections,
+>   and choose your own covers.
 > - Back up your library to a file and restore it on this or another
 >   phone.
 >
-> Your books and reading data stay on your device. Thaal has no account,
+> Your books and reading data stay on your device. Reado has no account,
 > no ads and no analytics, and it does not use the internet at all.
 >
-> Thaal does not open DRM-protected books.
+> Reado does not open DRM-protected books.
 
 Store icon: `branding/play_store_icon_512.png`. Assets still needed:
 feature graphic (1024×500), at least two phone screenshots.
@@ -111,26 +128,31 @@ feature graphic (1024×500), at least two phone screenshots.
 
 -   Does the app collect or share any of the required user data types?
     **No.**
--   Thaal has no network permission, so nothing can leave the device
+-   Reado has no network permission, so nothing can leave the device
     through the app. Backups are files the user saves and shares
     themselves.
 
 **Privacy policy (draft text; Google Play requires a public URL):**
 
-> Thaal works entirely on your device. It has no account and no
+> Reado works entirely on your device. It has no account and no
 > internet access, and it does not collect, store on any server, or
 > share any personal data.
 >
-> Books you import and your reading data (progress, bookmarks,
-> highlights, notes, collections and settings) are stored only in the
-> app's private storage on your device. They are not included in
+> Books you import, cover images you choose, and your reading data
+> (progress, bookmarks, highlights, notes, quotes, saved words with the
+> sentences they came from, collections and settings) are stored only in
+> the app's private storage on your device. They are not included in
 > Android's cloud backup or device-to-device transfer.
 >
-> If you create a backup, Thaal writes a file to the location you
-> choose. The file is not encrypted; you control where it goes and who
-> can read it.
+> Word meanings come from a dictionary built into the app, so looking up
+> a word does not use the internet. Text you copy goes to your device's
+> clipboard.
 >
-> Uninstalling Thaal deletes its data from your device.
+> If you create a backup, Reado writes a file to the location you
+> choose. The file is not encrypted; you control where it goes and who
+> can read it. Backups do not yet include quotes or saved words.
+>
+> Uninstalling Reado deletes its data from your device.
 
 Before publishing, add a contact email and the date, and host the text
 at a public URL (for example a GitHub Pages page).

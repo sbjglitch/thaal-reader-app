@@ -185,4 +185,44 @@ void main() {
       expect(state.sort, LibrarySort.title);
     });
   });
+
+  group('continueReadingItem', () {
+    LibraryItem missing(LibraryItem item) => LibraryItem(
+      book: item.book,
+      fileAvailable: false,
+      progression: item.progression,
+    );
+
+    test('picks the most recently opened book being read', () {
+      final items = [
+        _item('a', 'A', status: ReadingStatus.reading, openedDay: 3),
+        _item('b', 'B', status: ReadingStatus.reading, openedDay: 9),
+        _item('c', 'C', status: ReadingStatus.reading, openedDay: 5),
+      ];
+      expect(continueReadingItem(items)?.book.id, 'b');
+    });
+
+    test('skips finished, unread, never-opened and missing books', () {
+      final items = [
+        _item('finished', 'F', status: ReadingStatus.finished, openedDay: 9),
+        _item('unread', 'U', openedDay: 8),
+        _item('never', 'N', status: ReadingStatus.reading),
+        missing(
+          _item('missing', 'M', status: ReadingStatus.reading, openedDay: 7),
+        ),
+        _item('reading', 'R', status: ReadingStatus.reading, openedDay: 1),
+      ];
+      expect(continueReadingItem(items)?.book.id, 'reading');
+    });
+
+    test('is null when nothing is being read', () {
+      expect(continueReadingItem(const []), isNull);
+      expect(
+        continueReadingItem([
+          _item('finished', 'F', status: ReadingStatus.finished, openedDay: 2),
+        ]),
+        isNull,
+      );
+    });
+  });
 }

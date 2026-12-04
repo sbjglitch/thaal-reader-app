@@ -9,8 +9,12 @@ import 'package:thaal/features/collections/application/collections.dart';
 import 'package:thaal/features/collections/presentation/collection_details_screen.dart';
 import 'package:thaal/features/collections/presentation/collections_screen.dart';
 import 'package:thaal/features/library/application/library_items.dart';
+import 'package:thaal/features/library/presentation/widgets/book_list_item.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
+import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import 'fake_collection_repository.dart';
 
 Collection collection(String id, String name) =>
@@ -141,6 +145,7 @@ void main() {
         ..seed(collection('c1', 'Poetry'), ['a'])
         ..seed(collection('c2', 'History'), ['a', 'b']);
       await pumpApp(tester);
+      await expectAccessible(tester);
 
       expect(find.text('1 book'), findsOneWidget);
       expect(find.text('2 books'), findsOneWidget);
@@ -216,6 +221,7 @@ void main() {
     testWidgets('lists its books in added order', (tester) async {
       repo.seed(collection('c1', 'Poetry'), ['b', 'a']);
       await pumpApp(tester, initial: '/c/c1');
+      await expectAccessible(tester);
 
       expect(find.widgetWithText(AppBar, 'Poetry'), findsOneWidget);
       expect(
@@ -340,5 +346,62 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('Small phone with large text', () {
+    setUp(() {
+      library = [item('a', longTitle), item('b', 'Beta')];
+    });
+
+    testWidgets('the empty state fits', (tester) async {
+      useSmallPhoneWithLargeText(tester);
+      await pumpApp(tester);
+      expect(find.text('No collections yet'), findsOneWidget);
+    });
+
+    testWidgets('a list with a long name fits', (tester) async {
+      useSmallPhoneWithLargeText(tester);
+      repo.seed(collection('c1', longTitle.substring(0, 60)), ['a', 'b']);
+      await pumpApp(tester);
+      expect(find.text('2 books'), findsOneWidget);
+    });
+
+    testWidgets('a collection, its picker and the book menu fit', (
+      tester,
+    ) async {
+      useSmallPhoneWithLargeText(tester);
+      repo
+        ..seed(collection('c1', longTitle.substring(0, 60)), ['a'])
+        ..seed(collection('c2', 'History'));
+      await pumpApp(tester, initial: '/c/c2');
+      expect(find.text('No books in this collection'), findsOneWidget);
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Add books'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add books'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, longTitle), findsOneWidget);
+
+      await pumpApp(tester, initial: '/c/c1');
+      await tester.longPress(find.text(longTitle));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add to collection…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to collection…'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, 'History'), findsOneWidget);
+    });
+  });
+
+  testWidgets('on a tablet both screens keep to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    repo.seed(collection('c1', 'Poetry'), ['a', 'b']);
+    await pumpApp(tester);
+    expectReadableWidth(tester, find.byType(CollectionTile));
+    await pumpApp(tester, initial: '/c/c1');
+    expectReadableWidth(tester, find.byType(BookListItem));
   });
 }

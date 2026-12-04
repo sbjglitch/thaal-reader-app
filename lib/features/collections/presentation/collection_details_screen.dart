@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../domain/entities/reading_data.dart';
 import '../../library/application/library_items.dart';
 import '../../library/presentation/book_actions.dart';
@@ -94,27 +95,30 @@ class _Details extends ConsumerWidget {
                   label: const Text('Add books'),
                 ),
               )
-            : ListView.separated(
-                padding: const EdgeInsets.only(bottom: AppSpacing.space24),
-                itemCount: list.length,
-                separatorBuilder: (_, _) => const Divider(
-                  indent: AppSpacing.screenEdge,
-                  endIndent: AppSpacing.screenEdge,
+            : ReadableWidth(
+                builder: (_, sides) => ListView.separated(
+                  padding:
+                      sides + const EdgeInsets.only(bottom: AppSpacing.space24),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const Divider(
+                    indent: AppSpacing.screenEdge,
+                    endIndent: AppSpacing.screenEdge,
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = list[index];
+                    return BookListItem(
+                      key: ValueKey(item.book.id),
+                      item: item,
+                      onTap: () => _open(context, item),
+                      onMore: () => showBookActions(
+                        context,
+                        ref,
+                        item.book,
+                        inCollection: collection,
+                      ),
+                    );
+                  },
                 ),
-                itemBuilder: (context, index) {
-                  final item = list[index];
-                  return BookListItem(
-                    key: ValueKey(item.book.id),
-                    item: item,
-                    onTap: () => _open(context, item),
-                    onMore: () => showBookActions(
-                      context,
-                      ref,
-                      item.book,
-                      inCollection: collection,
-                    ),
-                  );
-                },
               ),
       ),
     );

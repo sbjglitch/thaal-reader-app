@@ -13,6 +13,7 @@ import 'package:thaal/services/backup/backup_format.dart';
 import 'package:thaal/services/backup/backup_saver.dart';
 
 import '../../support/fixtures.dart';
+import '../../support/large_text.dart';
 
 /// A saver that reports support; saving itself is not exercised here.
 class TestSaver implements BackupSaver {
@@ -99,6 +100,10 @@ void main() {
     await tester.tap(find.text('Create full backup'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Includes your books'), findsOneWidget);
+    expect(
+      find.text('Quotes and saved words are not included yet.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('not encrypted'), findsOneWidget);
     await tester.tap(find.text('Create'));
     await tester.pump();
@@ -121,6 +126,10 @@ void main() {
     await tester.tap(find.text('Create library-only backup'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Book files are not included'), findsOneWidget);
+    expect(
+      find.text('Quotes and saved words are not included yet.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Include settings'));
     await tester.pump();
     await tester.tap(find.text('Create'));
@@ -188,5 +197,32 @@ void main() {
       find.text('The backup could not be created. Nothing was saved.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('its dialogs fit a small phone with large text', (tester) async {
+    useSmallPhoneWithLargeText(tester);
+    await pump(tester);
+    export
+      ..gate = Completer<void>()
+      ..results.add(
+        BackupExportIncomplete([
+          for (var i = 1; i <= 7; i++)
+            sampleBook(id: 'b$i', title: '$longTitle $i'),
+        ]),
+      );
+
+    await tester.ensureVisible(find.text('Create full backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create full backup'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Includes your books'), findsOneWidget);
+    await tester.tap(find.text('Create'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Creating backup…'), findsOneWidget);
+
+    export.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Some book files are missing'), findsOneWidget);
   });
 }

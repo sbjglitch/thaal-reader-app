@@ -11,8 +11,10 @@ import 'package:thaal/features/reader/application/reader_preferences_controller.
 import 'package:thaal/features/reader/presentation/reader_settings_sheet.dart';
 import 'package:thaal/services/platform/android_pdf_page_renderer.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import 'fake_publication_reader.dart';
 import 'fake_screen_brightness.dart';
 
@@ -98,6 +100,7 @@ void main() {
   testWidgets('EPUB shows theme, text size and page turning', (tester) async {
     await pump(tester, PublicationFormat.epub);
     expect(find.text('Theme'), findsOneWidget);
+    await expectAccessible(tester);
     expect(find.text('Text size'), findsOneWidget);
     expect(find.text('Page fit'), findsNothing);
 
@@ -133,6 +136,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, PublicationFormat.pdf);
+    await expectAccessible(tester);
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Sepia'), findsNothing);
     expect(find.text('Text size'), findsNothing);
@@ -504,4 +508,15 @@ void main() {
       expect(find.text('Match system brightness'), findsOneWidget);
     });
   });
+
+  for (final format in PublicationFormat.values) {
+    testWidgets('${format.name} settings fit a phone in landscape', (
+      tester,
+    ) async {
+      useLandscapePhone(tester);
+      await pump(tester, format);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Theme'), findsOneWidget);
+    });
+  }
 }

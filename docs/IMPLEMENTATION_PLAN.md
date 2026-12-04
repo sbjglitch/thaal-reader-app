@@ -215,6 +215,9 @@ development workflow.
 -   [ ] Confirm iOS simulator build. **Deferred:** iOS work is on hold
     by user decision (7 Nov 2026).
 -   [x] Add app identifiers and display name.
+    (Display name Reado since 28 Nov 2026; the application ID
+    `com.sbjglitch.thaal` and the Dart package `thaal` keep the first
+    name.)
 -   [x] Configure required permissions and document-picker integration
     only as needed. (None needed yet; the release manifest requests no
     permissions. The document picker arrives with import.)
@@ -753,29 +756,32 @@ Known limitations:
 ### Quality and usability
 
 -   [x] Review all loading, empty, error, and confirmation states.
--   [ ] Test accessibility labels, semantics, contrast, and text
+-   [x] Test accessibility labels, semantics, contrast, and text
     scaling.
--   [ ] Test narrow and large Android screens.
--   [ ] Test system theme changes.
+-   [x] Test narrow and large Android screens.
+-   [x] Test system theme changes.
 -   [x] Review import and delete confirmation copy.
 -   [ ] Verify app behavior in airplane mode.
--   [ ] Review privacy disclosures and permissions.
+-   [x] Review privacy disclosures and permissions.
 
 Progress (7a, 8 Nov 2026):
 
 -   Release permissions: flutter_readium declares network, foreground
     media playback, notification and download permissions, a cleartext
     traffic flag and an exported media service for its read-aloud,
-    audiobook and remote-publication features. Thaal uses none of them,
+    audiobook and remote-publication features. Reado uses none of them,
     so the app manifest removes them; the release APK now requests no
     permissions at all. Debug and profile builds keep INTERNET for the
     Flutter tool. The WebView opts out of usage metrics and Safe
     Browsing. Re-check the merged manifest when upgrading
-    flutter_readium.
+    flutter_readium. Re-checked 29 Nov 2026: still no permissions; Media3's
+    exported `BluetoothValidationActivity` (open only to the system) is
+    now removed too, leaving the launcher and AndroidX's profile receiver
+    as the only exported components.
 -   Android backup: off (decided 8 Nov 2026). `allowBackup="false"` and
     data extraction rules exclude everything from Google cloud backup
     and device-to-device transfer, so the library never leaves the
-    device; people move it with Thaal's own backup file. Mention this in
+    device; people move it with Reado's own backup file. Mention this in
     the store listing's privacy information.
 -   Temporary files: none left in the app cache or staging area on the
     phone after imports, backups and restores.
@@ -808,6 +814,57 @@ button appears only when a book has a table of contents. The import
 progress, duplicate, failure and remove-book wording was re-read and
 kept: it names what is deleted and that the original file is not
 touched. No changes were needed.
+
+Polish review, phase 2 (28 Nov 2026): accessibility. Widget tests now
+check Flutter's Android guidelines (48-point touch targets, a spoken
+name for every target, text contrast) on every screen added or changed
+since 7a and on the library, book details and reader controls (light,
+sepia and dark); text scaling stays covered by the 200% small-phone
+tests. Fixed: a library or collection row read its text apart from the
+tap that opens the book, so they are now one item; the library grid's
+"More actions" button and the highlight colours were raised to 48
+points (the grid's status row is 48 tall, at the user's choice); the
+page overview's background is hidden from screen readers, which use its
+buttons; the PDF selection handles' touch area is 48; the cover page
+chooser's spinners are labelled and its progress dialog is announced.
+Known gap: PDF text selection needs a long press and handles, which
+screen readers cannot do (UI_UX_SPECIFICATION.md §12). TalkBack on a
+device is still to do.
+
+Polish review, phase 3 (29 Nov 2026): screen sizes and theme. Small
+phones: the 320×568, 200% text tests now also cover collections, the
+book picker, add to collection, the cover chooser and page chooser, the
+highlight editor and list, and the backup dialogs; the highlight
+editor's buttons overflowed and now wrap. Large screens: at the user's
+choice, text-heavy screens (settings, book details, edit book, the
+library list, the Saved lists, collections) and the empty and error
+states keep to 640 points, centred, on tablets and in landscape; the
+lists still scroll from the margins. Sheets and dialogs were already
+640 at most, and the library grid grows to eight columns. Lists and the
+grid now keep clear of a camera cutout at the side in landscape. Tests
+render a 1280×800 tablet and an 800×360 landscape phone with a cutout,
+including the reader's controls, contents and settings. Theme: tests
+switch the device between light and dark while the app is open; System
+follows it, Light and Dark stay, an open book's "System" reading theme
+follows it, and a fixed reading theme does not change. PDF pages have
+no System choice and keep their Light or Dark; their bars follow the
+app. Not yet checked on the emulator or a device (the emulator would
+not start): rotating an open EPUB and PDF, switching dark mode while
+reading, and a tablet-size screen.
+
+Polish review, phase 4 (29 Nov 2026): offline, privacy and the name.
+The docs now call the app Reado; the application ID, the Dart package
+and the repository keep the first name, Thaal. The store listing and
+draft privacy policy cover quotes, saved words and their sentences, the
+built-in dictionary (no internet), chosen covers and copying to the
+clipboard, and say backups do not yet include quotes or saved words; the
+backup explanation in the app says so too, at the user's choice. The
+release APK requests no permissions; Media3's unused exported
+`BluetoothValidationActivity` is now removed (RELEASE.md lists how to
+check exported components). A test fails if app code imports a network
+package or opens a connection, or if a dependency is added without
+review. Airplane mode is still to check on a device (the phone was not
+connected and the emulator would not start), so that item stays open.
 
 ### Reliability
 
@@ -873,20 +930,20 @@ build). Storage was filled with a placeholder file.
     saves failed and were logged as warnings, with no message shown.
     Once space was freed the next page turn saved, and the database
     passed an integrity check.
--   Import with room for the picker's copy but not for Thaal's: refused
+-   Import with room for the picker's copy but not for Reado's: refused
     with "There is not enough free storage on this device."; nothing
     was left in staging, and the picker's copy was released.
 -   With space freed, the 320 MB PDF imported in 12 s.
 -   Finding: when there is not even room for the file picker's own copy
     in the app cache, `android_file_picker` 2.1.3 fails the pick with a
     `PlatformException` (`unknown_path`) and drops the out-of-space
-    cause, and Thaal said "The file picker could not be opened.", which
+    cause, and Reado said "The file picker could not be opened.", which
     was misleading. Fixed: the picker wrapper maps that code to
     `PickedFilesUnreadable`, and the library shows "The file could not
     be copied. Check that there is enough free storage and try again."
     (verified on the emulator; the partial copy is cleared).
     Remaining limitation: when several files are picked and only some
-    fail to copy, the plugin silently returns the others, so Thaal
+    fail to copy, the plugin silently returns the others, so Reado
     cannot report the missing ones.
 
 Emulator session (10 Nov 2026, same emulator and build), with the same
@@ -1217,7 +1274,9 @@ would need the internet permission).
     at its place and deletes with undo.
 -   [ ] Phase 4: quotes and vocabulary in backups (a documented backup
     format change; older backups still restore). Until then backups do
-    not include quotes or saved words. On hold at the user's request
+    not include quotes or saved words, and the backup explanation says
+    "Quotes and saved words are not included yet." (user's choice,
+    29 Nov 2026). On hold at the user's request
     (28 Nov 2026), with these decisions already made: new backups become
     format version 2 (`data/quotes.json`, `data/vocabulary.json`; this
     build still restores version 1, and older builds refuse version 2

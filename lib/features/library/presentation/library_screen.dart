@@ -8,6 +8,7 @@ import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../core/widgets/tab_app_bar.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../services/import/import_service.dart';
@@ -17,6 +18,7 @@ import '../application/library_view.dart';
 import 'book_actions.dart';
 import 'widgets/book_grid_tile.dart';
 import 'widgets/book_list_item.dart';
+import 'widgets/continue_reading_card.dart';
 
 /// Library tab: imported books, search, sort and filters, and the import
 /// entry point (UI/UX §7.1–7.2).
@@ -30,6 +32,7 @@ class LibraryScreen extends ConsumerWidget {
     final view = ref.watch(libraryViewProvider);
     final viewController = ref.read(libraryViewProvider.notifier);
     final importState = ref.watch(importControllerProvider);
+    final continuing = ref.watch(continueReadingProvider);
     ref.listen(importControllerProvider, (previous, next) {
       if (next is ImportFinished) _reportResults(context, ref, next);
     });
@@ -88,7 +91,13 @@ class LibraryScreen extends ConsumerWidget {
                     ),
                   );
                 }
-                return _BookCollection(items: list, layout: view.layout);
+                return _BookCollection(
+                  items: list,
+                  layout: view.layout,
+                  // Not while searching or filtering, so it never looks
+                  // like a result.
+                  continuing: view.isNarrowed ? null : continuing,
+                );
               },
             ),
           ),
@@ -432,10 +441,17 @@ class _LibraryControlsState extends ConsumerState<_LibraryControls> {
 }
 
 class _BookCollection extends ConsumerWidget {
-  const _BookCollection({required this.items, required this.layout});
+  const _BookCollection({
+    required this.items,
+    required this.layout,
+    required this.continuing,
+  });
 
   final List<LibraryItem> items;
   final LibraryLayout layout;
+
+  /// The book for the "Continue reading" card, or null for no card.
+  final LibraryItem? continuing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -445,62 +461,125 @@ class _BookCollection extends ConsumerWidget {
         : context.push(AppRoutes.bookDetailsLocation(item.book.id));
     void more(LibraryItem item) => showBookActions(context, ref, item.book);
 
-    return switch (layout) {
-      LibraryLayout.list => ListView.separated(
-        key: const PageStorageKey('library-list'),
-        padding: const EdgeInsets.only(bottom: AppSpacing.space24),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const Divider(
-          indent: AppSpacing.screenEdge,
-          endIndent: AppSpacing.screenEdge,
+    // Scrolls away with the books, above them.
+    Widget? card(EdgeInsets padding) => switch (continuing) {
+      final item? => SliverPadding(
+        padding: padding,
+        sliver: SliverToBoxAdapter(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: ReadableWidth.maxWidth,
+              ),
+              child: ContinueReadingCard(
+                item: item,
+                onTap: () => open(item),
+                onLongPress: () => more(item),
+              ),
+            ),
+          ),
         ),
-        itemBuilder: (_, index) {
-          final item = items[index];
-          return BookListItem(
-            key: ValueKey(item.book.id),
-            item: item,
-            onTap: () => open(item),
-            onMore: () => more(item),
-          );
-        },
+      ),
+      null => null,
+    };
+
+    return switch (layout) {
+      LibraryLayout.list => ReadableWidth(
+        builder: (_, sides) => CustomScrollView(
+          key: const PageStorageKey('library-list'),
+          slivers: [
+            ?card(
+              sides +
+                  const EdgeInsets.fromLTRB(
+                    AppSpacing.screenEdge,
+                    AppSpacing.space8,
+                    AppSpacing.screenEdge,
+                    AppSpacing.space4,
+                  ),
+            ),
+            SliverPadding(
+              padding:
+                  sides + const EdgeInsets.only(bottom: AppSpacing.space24),
+              sliver: SliverList.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const Divider(
+                  indent: AppSpacing.screenEdge,
+                  endIndent: AppSpacing.screenEdge,
+                ),
+                itemBuilder: (_, index) {
+                  final item = items[index];
+                  return BookListItem(
+                    key: ValueKey(item.book.id),
+                    item: item,
+                    onTap: () => open(item),
+                    onMore: () => more(item),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
       LibraryLayout.grid => LayoutBuilder(
         builder: (context, constraints) {
           // As many columns of about 110 points as fit, at least two.
           const spacing = 14.0;
-          final width = constraints.maxWidth - 2 * AppSpacing.screenEdge;
+          // Clear of display cutouts at the sides, as in landscape.
+          final safeArea = MediaQuery.paddingOf(context);
+          final width =
+              constraints.maxWidth -
+              2 * AppSpacing.screenEdge -
+              safeArea.horizontal;
           final columns = ((width + spacing) / (110 + spacing)).floor().clamp(
             2,
             8,
           );
           final tile = (width - (columns - 1) * spacing) / columns;
-          return GridView.builder(
+          final sides = EdgeInsets.only(
+            left: AppSpacing.screenEdge + safeArea.left,
+            right: AppSpacing.screenEdge + safeArea.right,
+          );
+          return CustomScrollView(
             key: const PageStorageKey('library-grid'),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenEdge,
-              AppSpacing.space8,
-              AppSpacing.screenEdge,
-              AppSpacing.space24,
-            ),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisSpacing: AppSpacing.space20,
-              crossAxisSpacing: spacing,
-              mainAxisExtent:
-                  tile * 1.5 +
-                  BookGridTile.gap +
-                  BookGridTile.statusHeight(context),
-            ),
-            itemCount: items.length,
-            itemBuilder: (_, index) {
-              final item = items[index];
-              return BookGridTile(
-                key: ValueKey(item.book.id),
-                item: item,
-                onTap: () => open(item),
-                onMore: () => more(item),
-              );
-            },
+            slivers: [
+              ?card(
+                sides +
+                    const EdgeInsets.only(
+                      top: AppSpacing.space8,
+                      bottom: AppSpacing.space12,
+                    ),
+              ),
+              SliverPadding(
+                padding:
+                    sides +
+                    EdgeInsets.only(
+                      top: continuing == null ? AppSpacing.space8 : 0,
+                      bottom: AppSpacing.space24,
+                    ),
+                sliver: SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: AppSpacing.space20,
+                    crossAxisSpacing: spacing,
+                    mainAxisExtent:
+                        tile * 1.5 +
+                        BookGridTile.gap +
+                        BookGridTile.statusHeight(context),
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (_, index) {
+                    final item = items[index];
+                    return BookGridTile(
+                      key: ValueKey(item.book.id),
+                      item: item,
+                      onTap: () => open(item),
+                      onMore: () => more(item),
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),

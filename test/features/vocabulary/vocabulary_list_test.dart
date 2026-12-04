@@ -15,9 +15,11 @@ import 'package:thaal/features/saved/presentation/saved_screen.dart';
 import 'package:thaal/features/vocabulary/application/vocabulary.dart';
 import 'package:thaal/features/vocabulary/presentation/vocabulary_list.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
 import '../../support/memory_vocabulary.dart';
+import '../../support/screen_sizes.dart';
 import '../bookmarks/fake_bookmarks.dart';
 
 VocabularyWord _word(
@@ -154,6 +156,20 @@ void main() {
     expect(find.textContaining('Persuasion (removed) · '), findsOneWidget);
   });
 
+  testWidgets('the list and a word\'s sheet meet the accessibility '
+      'guidelines', (tester) async {
+    repository.items.addAll([
+      _word('a', 'ephemeral', minute: 1),
+      _word('b', 'lucid', bookId: null, bookTitle: null, minute: 9),
+    ]);
+    await pump(tester);
+    await expectAccessible(tester);
+    await tester.tap(find.text('ephemeral'));
+    await tester.pumpAndSettle();
+    // The sentence is selectable.
+    await expectAccessible(tester, tapTargetSize: false);
+  });
+
   testWidgets('a word shows its sentence and all meanings, then opens in '
       'its book at its place', (tester) async {
     repository.items.add(_word('w-1', 'ephemeral'));
@@ -223,5 +239,16 @@ void main() {
     await tester.tap(find.widgetWithText(Tab, 'Vocabulary'));
     await tester.pumpAndSettle();
     await openSheet(tester);
+  });
+
+  testWidgets('on a tablet the list keeps to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    repository.items.add(_word('w-1', 'ephemeral', bookTitle: longTitle));
+    await pump(tester, screen: const SavedScreen());
+    await tester.tap(find.widgetWithText(Tab, 'Vocabulary'));
+    await tester.pumpAndSettle();
+    expectReadableWidth(tester, find.byType(VocabularyTile));
   });
 }

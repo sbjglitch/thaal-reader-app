@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../application/bookmarks.dart';
 import 'bookmark_widgets.dart';
 
@@ -32,20 +33,24 @@ class BookmarksList extends ConsumerWidget {
                   'While reading, tap the bookmark button at the top to '
                   'save your place.',
             )
-          : ListView.builder(
-              itemCount: list.length,
-              itemBuilder: (context, index) {
-                final entry = list[index];
-                return BookmarkTile(
-                  key: ValueKey(entry.bookmark.id),
-                  entry: entry,
-                  showBookTitle: true,
-                  onOpen: () => _open(context, entry),
-                  onRename: () => renameBookmark(context, ref, entry.bookmark),
-                  onDelete: () =>
-                      deleteBookmarkWithUndo(context, ref, entry.bookmark),
-                );
-              },
+          : ReadableWidth(
+              builder: (_, sides) => ListView.builder(
+                padding: sides,
+                itemCount: list.length,
+                itemBuilder: (context, index) {
+                  final entry = list[index];
+                  return BookmarkTile(
+                    key: ValueKey(entry.bookmark.id),
+                    entry: entry,
+                    showBookTitle: true,
+                    onOpen: () => _open(context, entry),
+                    onRename: () =>
+                        renameBookmark(context, ref, entry.bookmark),
+                    onDelete: () =>
+                        deleteBookmarkWithUndo(context, ref, entry.bookmark),
+                  );
+                },
+              ),
             ),
     );
   }

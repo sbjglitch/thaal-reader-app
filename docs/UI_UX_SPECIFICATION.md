@@ -287,6 +287,13 @@ If early usability testing shows that four destinations feel excessive, simplify
 - Keep primary actions reachable on larger phones.
 - On tablets, allow more library columns and wider content margins without introducing a separate tablet design system for the MVP.
 
+As built (29 Nov 2026):
+
+- Text-heavy screens (settings, book details, edit book, the library list, the Saved lists, collections) and empty and error states keep to 640 points, centred, on wider screens (`ReadableWidth`). The list stays full width, so it scrolls from the margins and its scroll bar stays at the edge.
+- Bottom sheets and dialogs are at most 640 points wide (Material 3's default).
+- The library grid fits as many columns of about 110 points as the width allows, two to eight.
+- In landscape, lists and the grid keep clear of a camera cutout at the side.
+
 ## 7. Core screens
 
 The screen definitions below describe required content and behaviour, not pixel-perfect layouts. Keep the first implementation simple and use the design tokens and reusable components.
@@ -981,6 +988,30 @@ Error messages should be specific and actionable. Avoid displaying raw exception
 - Ensure controls have comfortable touch targets.
 - Announce import, backup, and restore progress/status changes accessibly.
 - Test reader controls with assistive technology in addition to app chrome.
+
+**As checked (28 Nov 2026).** Widget tests run Flutter's Android
+guidelines (`test/support/accessibility.dart`) on the library (grid and
+list), book details, collections, Saved (bookmarks, quotes, vocabulary),
+the look-up and word sheets, the highlight editor, edit book, the cover
+page chooser, settings, reading settings and the reader's controls in
+the light, sepia and dark themes:
+
+- Every touch target is at least 48×48 points. The library grid's
+  "More actions" button and the highlight colours were raised to 48
+  (the grid's status row is 48 points tall); the colours keep their
+  40-point circles inside a 48-point touch area.
+- Every touch target has a spoken name. A library or collection row
+  reads as one item (title, format and author, status) that opens the
+  book, with "More actions for <title>" beside it. The page overview's
+  background is hidden from screen readers, which use its Previous
+  page, Back to reading and Next page buttons instead.
+- Text contrast meets 4.5:1 (3:1 for large text) on those screens.
+- Spinners have spoken labels ("Drawing page" in the cover page
+  chooser); the cover progress dialog is announced when it appears.
+- Selectable text is exempt from the size check: its long press (to
+  select) is not a button.
+- Known gap: PDF text is selected with a long press and handles, which
+  screen readers cannot do; EPUB selection is the engine's own.
 
 ## 13. Platform behaviour
 

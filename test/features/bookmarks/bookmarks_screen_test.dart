@@ -8,10 +8,13 @@ import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/domain/entities/locator_envelope.dart';
 import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/features/bookmarks/application/bookmarks.dart';
+import 'package:thaal/features/bookmarks/presentation/bookmark_widgets.dart';
 import 'package:thaal/features/bookmarks/presentation/bookmarks_screen.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import 'fake_bookmarks.dart';
 
 Bookmark _bookmark(
@@ -100,6 +103,7 @@ void main() {
       _bookmark('new', bookId: 'book-2', label: 'Proposal', minute: 9),
     ]);
     await pump(tester);
+    await expectAccessible(tester);
 
     final titles = tester
         .widgetList<ListTile>(find.byType(ListTile))
@@ -183,5 +187,14 @@ void main() {
     expect(find.text('No bookmarks yet'), findsOneWidget);
     repository.items.add(_bookmark('one', title: longTitle, minute: 1));
     await pump(tester, missingFiles: {'book-1'});
+  });
+
+  testWidgets('on a tablet the list keeps to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    repository.items.add(_bookmark('one', title: longTitle, minute: 1));
+    await pump(tester);
+    expectReadableWidth(tester, find.byType(BookmarkTile));
   });
 }

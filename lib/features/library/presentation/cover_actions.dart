@@ -7,10 +7,11 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_color_tokens.dart';
 import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../core/errors/app_errors.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../domain/entities/book.dart';
 import '../../../domain/entities/enums.dart';
 import '../../../services/library/book_cover_service.dart';
-import 'book_details_screen.dart';
+import '../application/library_items.dart';
 
 /// "Change cover" for a book (UI/UX §8, BookCover): an image from the
 /// phone, a page of a PDF, or back to the book's own cover.
@@ -161,15 +162,19 @@ Future<void> _withProgress(
     builder: (context) => PopScope(
       canPop: false,
       child: AlertDialog(
-        content: Row(
-          children: [
-            const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            const SizedBox(width: AppSpacing.space16),
-            Expanded(child: Text(label)),
-          ],
+        // Read out when it appears, as the backup progress is.
+        content: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              const SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 3),
+              ),
+              const SizedBox(width: AppSpacing.space16),
+              Expanded(child: Text(label)),
+            ],
+          ),
         ),
       ),
     ),
@@ -259,7 +264,7 @@ class _PdfPagePickerState extends State<PdfPagePicker> {
                   // the next one is drawn; show a spinner instead.
                   builder: (context, snapshot) => switch (snapshot) {
                     AsyncSnapshot(connectionState: ConnectionState.waiting) =>
-                      const Center(child: CircularProgressIndicator()),
+                      const AppLoadingIndicator(semanticsLabel: 'Drawing page'),
                     AsyncSnapshot(hasError: true) => Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -281,7 +286,9 @@ class _PdfPagePickerState extends State<PdfPagePicker> {
                         // the page with a thin edge against the sheet.
                         frameBuilder: (context, child, frame, _) =>
                             frame == null
-                            ? const CircularProgressIndicator()
+                            ? const CircularProgressIndicator(
+                                semanticsLabel: 'Drawing page',
+                              )
                             : DecoratedBox(
                                 position: DecorationPosition.foreground,
                                 decoration: BoxDecoration(
@@ -291,7 +298,9 @@ class _PdfPagePickerState extends State<PdfPagePicker> {
                               ),
                       ),
                     ),
-                    _ => const Center(child: CircularProgressIndicator()),
+                    _ => const AppLoadingIndicator(
+                      semanticsLabel: 'Drawing page',
+                    ),
                   },
                 ),
               ),

@@ -20,8 +20,10 @@ import 'package:thaal/domain/entities/reader_preferences.dart';
 import 'package:thaal/domain/entities/reading_data.dart';
 import 'package:thaal/features/bookmarks/application/bookmarks.dart';
 import 'package:thaal/features/highlights/application/highlights.dart';
+import 'package:thaal/features/library/application/library_items.dart';
 import 'package:thaal/features/reader/application/reader_controller.dart';
 import 'package:thaal/features/reader/application/reader_preferences_controller.dart';
+import 'package:thaal/features/reader/presentation/opening_cover.dart';
 import 'package:thaal/features/reader/presentation/page_color_filter.dart';
 import 'package:thaal/features/reader/presentation/page_turn_gestures.dart';
 import 'package:thaal/features/reader/presentation/page_turn_transition.dart';
@@ -36,8 +38,10 @@ import 'package:thaal/services/library/pdf_reading_pages.dart';
 import 'package:thaal/services/platform/system_bars.dart';
 import 'package:thaal/services/reader/publication_reader.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import '../bookmarks/fake_bookmarks.dart';
 import '../highlights/fake_highlights.dart';
 import '../highlights/highlight_widgets_test.dart' show sampleHighlight;
@@ -68,6 +72,12 @@ class _StaticController extends ReaderController {
 
   @override
   ReaderState build() => _state;
+
+  final brightnesses = <Brightness>[];
+
+  @override
+  Future<void> setAppBrightness(Brightness brightness) async =>
+      brightnesses.add(brightness);
 
   /// As when the engine reports a new position.
   void report(ReaderState next) => state = next;
@@ -280,12 +290,17 @@ void main() {
           screenBrightnessProvider.overrideWithValue(screen),
           systemBarsProvider.overrideWithValue(bars),
           bookCoverServiceProvider.overrideWithValue(covers),
+          libraryItemsProvider.overrideWith(
+            (ref) =>
+                Stream.value([LibraryItem(book: book, fileAvailable: true)]),
+          ),
           readerControllerProvider.overrideWith2(
             (request) => controller = _StaticController(request, state),
           ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
           home: const ReaderScreen(request: ReaderRequest('book-1')),
         ),
       ),
@@ -315,6 +330,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byTooltip('Next page').hitTestable(), findsOneWidget);
   });
+
+  for (final theme in ['light', 'sepia', 'dark']) {
+    testWidgets('the controls meet the accessibility guidelines ($theme)', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        preferences: {'reader.theme': theme},
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectAccessible(tester);
+    });
+  }
 
   group('reading theme colours', () {
     Color barColour(WidgetTester tester) => tester
@@ -482,11 +511,6 @@ void main() {
     expect(two.selected, isTrue);
     expect(one.selected, isFalse);
     expect(find.text('Reading'), findsOneWidget);
-  });
-
-  testWidgets('shows a loading state while opening', (tester) async {
-    await pump(tester, const ReaderOpening());
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('explains a missing file', (tester) async {
@@ -1030,6 +1054,122 @@ void main() {
       useSmallPhoneWithLargeText(tester);
       for (final problem in ReaderProblem.values) {
         await pump(tester, ReaderUnavailable(problem));
+      }
+    });
+  });
+
+  testWidgets('passes a device theme change to the open book', (tester) async {
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pump(
+      tester,
+      ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+    );
+    await tester.pump();
+    expect(controller!.brightnesses, [Brightness.light]);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(controller!.brightnesses.last, Brightness.dark);
+    // The reader's own bars change with the app.
+    expect(
+      Theme.of(tester.element(find.byTooltip('Back'))).brightness,
+      Brightness.dark,
+    );
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(controller!.brightnesses.last, Brightness.light);
+  });
+
+  group('opening', () {
+    testWidgets('shows the cover under the app bar while the book is found', (
+      tester,
+    ) async {
+      await pump(tester, const ReaderOpening());
+      await tester.pump();
+
+      expect(find.byType(OpeningCover), findsOneWidget);
+      expect(find.bySemanticsLabel('Opening Sample Book'), findsOneWidget);
+      // The app bar (with Back once the reader is pushed) lies over the
+      // cover, so the cover does not move when the book opens.
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(
+        tester.getCenter(find.byType(OpeningCover)).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.byType(Scaffold)).dy,
+          epsilon: 1,
+        ),
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('keeps the cover over the page until it is ready', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const []),
+        showControls: false,
+      );
+      await tester.pump();
+      expect(find.byType(OpeningCover), findsOneWidget);
+    });
+
+    testWidgets('a ready book shows no cover', (tester) async {
+      await pump(
+        tester,
+        ReaderOpen(book: sampleBook(), toc: const [], ready: true),
+        showControls: false,
+      );
+      expect(find.byType(OpeningCover), findsNothing);
+    });
+  });
+
+  group('tablet and landscape', () {
+    ReaderOpen book() => ReaderOpen(
+      book: sampleBook(title: longTitle),
+      toc: const [TocEntry(index: 0, title: longTitle, depth: 0)],
+      ready: true,
+      supportsProgressionJump: true,
+      supportsSearch: true,
+      position: position('c1', progression: 0.5),
+    );
+
+    testWidgets('an open book fits a tablet', (tester) async {
+      useTablet(tester);
+      await pump(tester, book());
+      expect(find.byType(ReaderScrubber), findsOneWidget);
+      await tester.tap(find.byTooltip('Contents'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('in landscape the controls fit and clear the cutout', (
+      tester,
+    ) async {
+      useLandscapePhone(tester);
+      await pump(tester, book());
+      expect(tester.takeException(), isNull);
+      for (final control in [
+        find.byTooltip('Back'),
+        find.byType(ReaderScrubber),
+      ]) {
+        expect(
+          tester.getTopLeft(control).dx,
+          greaterThanOrEqualTo(landscapeCutout),
+          reason: '$control',
+        );
+      }
+      await tester.tap(find.byTooltip('Contents'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('in landscape the problems fit', (tester) async {
+      useLandscapePhone(tester);
+      for (final problem in ReaderProblem.values) {
+        await pump(tester, ReaderUnavailable(problem));
+        expect(tester.takeException(), isNull);
       }
     });
   });

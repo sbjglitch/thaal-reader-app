@@ -951,6 +951,8 @@ class _OverviewGestures extends StatelessWidget {
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // Screen readers use the buttons below instead.
+          excludeFromSemantics: true,
           onTapUp: (details) {
             final x = details.localPosition.dx;
             if (x < centre.left) {

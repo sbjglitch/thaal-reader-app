@@ -835,5 +835,16 @@ void main() {
       expect(backgrounds, hasLength(2));
       expect(backgrounds.first, isNot(backgrounds.last));
     });
+
+    test('a fixed reading theme ignores the app brightness', () async {
+      await addBook();
+      await container
+          .read(readerPreferencesProvider.notifier)
+          .save(const ReaderPreferences(theme: ReadingTheme.light));
+      await start();
+      await controller().setAppBrightness(Brightness.dark);
+      await controller().setAppBrightness(Brightness.light);
+      expect(reader.applied, isEmpty);
+    });
   });
 }

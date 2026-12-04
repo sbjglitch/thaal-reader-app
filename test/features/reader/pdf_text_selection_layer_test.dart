@@ -189,7 +189,7 @@ void main() {
     asked.clear();
 
     final handle = find.byKey(const ValueKey(('pdf-selection-handle', 'stop')));
-    final start = tester.getTopLeft(handle) + const Offset(22, 9);
+    final start = tester.getTopLeft(handle) + const Offset(24, 9);
     final drag = await tester.startGesture(start);
     // The finger holds the dot, just below the text it points at.
     final target = middleOf(_beta) + const Offset(0, 18);

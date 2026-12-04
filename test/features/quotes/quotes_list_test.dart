@@ -18,8 +18,10 @@ import 'package:thaal/features/quotes/presentation/quotes_list.dart';
 import 'package:thaal/features/saved/presentation/saved_screen.dart';
 import 'package:thaal/features/vocabulary/application/vocabulary.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import '../bookmarks/fake_bookmarks.dart';
 
 /// In-memory [QuoteRepository] that re-emits after every change.
@@ -164,6 +166,18 @@ void main() {
     );
   });
 
+  testWidgets('the list and a quote\'s sheet meet the accessibility '
+      'guidelines', (tester) async {
+    repository.items.addAll([
+      _quote('old', text: 'Old line.', minute: 1),
+      _quote('new', bookId: 'book-2', text: 'New line.', minute: 9),
+    ]);
+    await pump(tester);
+    await expectAccessible(tester);
+    await openSheet(tester);
+    await expectAccessible(tester);
+  });
+
   testWidgets('a quote opens whole, then in its book at its place', (
     tester,
   ) async {
@@ -250,5 +264,16 @@ void main() {
     await tester.tap(find.widgetWithText(Tab, 'Quotes'));
     await tester.pumpAndSettle();
     await openSheet(tester);
+  });
+
+  testWidgets('on a tablet the list keeps to the readable width', (
+    tester,
+  ) async {
+    useTablet(tester);
+    repository.items.add(_quote('q-1', text: longTitle));
+    await pump(tester, screen: const SavedScreen());
+    await tester.tap(find.widgetWithText(Tab, 'Quotes'));
+    await tester.pumpAndSettle();
+    expectReadableWidth(tester, find.byType(QuoteTile));
   });
 }

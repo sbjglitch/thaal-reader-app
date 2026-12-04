@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../domain/entities/enums.dart';
 import '../../../domain/repositories/book_repository.dart';
 
-/// Saves the details a user can edit on a book (title, authors, language).
+/// Saves what a user can change on a book: its details (title, authors,
+/// language) and its reading status.
 class BookEditor {
   const BookEditor(this._books);
 
@@ -21,6 +23,11 @@ class BookEditor {
     authors: authors,
     language: language,
   );
+
+  /// Sets the reading status by hand (PRD FR-READ-04). The reading
+  /// position is kept, so marking a book "Not started" loses nothing.
+  Future<void> setReadingStatus(String bookId, ReadingStatus status) =>
+      _books.updateReadingStatus(bookId, status);
 }
 
 final bookEditorProvider = Provider<BookEditor>(

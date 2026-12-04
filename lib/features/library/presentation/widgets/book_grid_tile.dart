@@ -23,9 +23,15 @@ class BookGridTile extends StatelessWidget {
   /// Space between the cover and the status row.
   static const double gap = 6;
 
+  /// Size of the "More actions" button: Android's smallest accessible
+  /// touch target.
+  static const double moreButtonSize = 48;
+
   /// Height of the status row at the current text size.
   static double statusHeight(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(16).clamp(32, double.infinity);
+      MediaQuery.textScalerOf(context)
+          .scale(16)
+          .clamp(moreButtonSize, double.infinity);
 
   @override
   Widget build(BuildContext context) {
@@ -75,9 +81,12 @@ class BookGridTile extends StatelessWidget {
                   ),
                 ),
                 SizedBox.square(
-                  dimension: 32,
+                  dimension: moreButtonSize,
                   child: IconButton(
                     padding: EdgeInsets.zero,
+                    // In line with the cover's right edge, as the touch
+                    // area is wider than the icon.
+                    alignment: Alignment.centerRight,
                     iconSize: 20,
                     color: colors.textSecondary,
                     tooltip: 'More actions for ${book.title}',

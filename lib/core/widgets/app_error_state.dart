@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_color_tokens.dart';
 import '../../app/theme/app_spacing_tokens.dart';
+import 'readable_width.dart';
 
 /// Recoverable error presentation (UI/UX spec §11).
 ///
@@ -28,25 +29,33 @@ class AppErrorState extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.space32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Icon(Icons.error_outline, size: 40, color: colors.danger),
-            ),
-            const SizedBox(height: AppSpacing.space16),
-            Text(title, style: text.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.space8),
-            Text(
-              message,
-              style: text.bodyMedium?.copyWith(color: colors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: AppSpacing.space24),
-              FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+        // Long messages stay readable on wide screens.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: ReadableWidth.maxWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.error_outline,
+                  size: 40,
+                  color: colors.danger,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space16),
+              Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.space8),
+              Text(
+                message,
+                style: text.bodyMedium?.copyWith(color: colors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+              if (onRetry != null) ...[
+                const SizedBox(height: AppSpacing.space24),
+                FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

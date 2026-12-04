@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/theme/app_color_tokens.dart';
 import '../../../app/theme/app_spacing_tokens.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../core/widgets/tab_app_bar.dart';
 import '../../../domain/entities/app_preferences.dart';
 import '../../backup/presentation/backup_section.dart';
@@ -19,34 +20,37 @@ class SettingsScreen extends ConsumerWidget {
     final backupSupported = ref.watch(backupSaverProvider).isSupported;
     return Scaffold(
       appBar: tabAppBar(context, title: 'Settings'),
-      body: ListView(
-        children: [
-          const _SectionHeader('Appearance'),
-          RadioGroup<AppThemePreference>(
-            groupValue: theme,
-            onChanged: (value) {
-              if (value != null) _select(context, ref, value);
-            },
-            child: Column(
-              children: [
-                for (final option in AppThemePreference.values)
-                  RadioListTile<AppThemePreference>(
-                    value: option,
-                    title: Text(_label(option)),
-                    subtitle: option == AppThemePreference.system
-                        ? const Text('Match the device setting')
-                        : null,
-                  ),
-              ],
+      body: ReadableWidth(
+        builder: (_, sides) => ListView(
+          padding: sides,
+          children: [
+            const _SectionHeader('Appearance'),
+            RadioGroup<AppThemePreference>(
+              groupValue: theme,
+              onChanged: (value) {
+                if (value != null) _select(context, ref, value);
+              },
+              child: Column(
+                children: [
+                  for (final option in AppThemePreference.values)
+                    RadioListTile<AppThemePreference>(
+                      value: option,
+                      title: Text(_label(option)),
+                      subtitle: option == AppThemePreference.system
+                          ? const Text('Match the device setting')
+                          : null,
+                    ),
+                ],
+              ),
             ),
-          ),
-          if (backupSupported) ...[
-            const _SectionHeader('Data'),
-            const BackupSection(),
+            if (backupSupported) ...[
+              const _SectionHeader('Data'),
+              const BackupSection(),
+            ],
+            const _SectionHeader('About'),
+            const _AboutSection(),
           ],
-          const _SectionHeader('About'),
-          const _AboutSection(),
-        ],
+        ),
       ),
     );
   }

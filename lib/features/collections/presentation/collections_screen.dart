@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../core/widgets/tab_app_bar.dart';
 import '../../../domain/entities/reading_data.dart';
 import '../application/collections.dart';
@@ -53,16 +54,19 @@ class CollectionsScreen extends ConsumerWidget {
                   label: const Text('New collection'),
                 ),
               )
-            : ListView.separated(
-                padding: const EdgeInsets.only(bottom: AppSpacing.space24),
-                itemCount: list.length,
-                separatorBuilder: (_, _) => const Divider(
-                  indent: AppSpacing.screenEdge,
-                  endIndent: AppSpacing.screenEdge,
-                ),
-                itemBuilder: (context, index) => CollectionTile(
-                  key: ValueKey(list[index].collection.id),
-                  summary: list[index],
+            : ReadableWidth(
+                builder: (_, sides) => ListView.separated(
+                  padding:
+                      sides + const EdgeInsets.only(bottom: AppSpacing.space24),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const Divider(
+                    indent: AppSpacing.screenEdge,
+                    endIndent: AppSpacing.screenEdge,
+                  ),
+                  itemBuilder: (context, index) => CollectionTile(
+                    key: ValueKey(list[index].collection.id),
+                    summary: list[index],
+                  ),
                 ),
               ),
       ),

@@ -34,6 +34,7 @@ import '../../highlights/application/highlights.dart';
 import '../../highlights/presentation/highlight_widgets.dart';
 import '../application/reader_controller.dart';
 import '../application/reader_preferences_controller.dart';
+import 'opening_cover.dart';
 import 'page_color_filter.dart';
 import 'page_turn_gestures.dart';
 import 'page_turn_transition.dart';
@@ -257,7 +258,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       // Fills the status bar and gesture areas around the page.
       backgroundColor: page?.background,
       body: switch (state) {
-        ReaderOpening() => const _PlainFrame(child: AppLoadingIndicator()),
+        // The cover stays where it will be once the book opens: the back
+        // button lies over it, not above it.
+        ReaderOpening() => Stack(
+          children: [
+            Positioned.fill(child: OpeningCover(bookId: widget.request.bookId)),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AppBar(backgroundColor: Colors.transparent),
+            ),
+          ],
+        ),
         ReaderUnavailable(:final problem) => _PlainFrame(
           child: _ProblemView(
             problem: problem,
@@ -304,7 +317,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           initialLocator: state.initialLocator,
           controlsVisible: _controlsVisible,
           selecting: _selecting,
-          loading: const AppLoadingIndicator(),
+          // The opening cover lies over the page until it is ready.
+          loading: const SizedBox.shrink(),
         );
     final controller = ref.read(
       readerControllerProvider(widget.request).notifier,
@@ -405,6 +419,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     ],
                   ),
                 ),
+              ),
+            ),
+            Positioned.fill(
+              child: OpeningCoverOverlay(
+                bookId: state.book.id,
+                ready: state.ready,
+                background:
+                    page?.background ??
+                    Theme.of(context).scaffoldBackgroundColor,
               ),
             ),
             ...[

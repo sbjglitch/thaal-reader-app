@@ -10,7 +10,7 @@
 
 ------------------------------------------------------------------------
 
-## 0. Thaal implementation notes
+## 0. Reado implementation notes
 
 These notes record decisions made while implementing format version 1.
 Where they differ from the illustrative examples below, the notes apply.

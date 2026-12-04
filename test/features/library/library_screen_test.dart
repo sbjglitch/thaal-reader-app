@@ -3,18 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thaal/app/providers.dart';
 import 'package:thaal/app/theme/app_theme.dart';
+import 'package:thaal/core/widgets/readable_width.dart';
 import 'package:thaal/domain/entities/enums.dart';
 import 'package:thaal/features/library/application/library_items.dart';
+import 'package:thaal/features/library/application/library_view.dart';
 import 'package:thaal/features/library/presentation/library_screen.dart';
 import 'package:thaal/features/library/presentation/widgets/book_grid_tile.dart';
+import 'package:thaal/features/library/presentation/widgets/book_list_item.dart';
+import 'package:thaal/features/library/presentation/widgets/continue_reading_card.dart';
 import 'package:thaal/services/import/document_picker.dart';
 import 'package:thaal/services/import/import_service.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
+import '../../support/screen_sizes.dart';
 import 'import_controller_test.dart' show FakeImportService, FakePicker;
 
 void main() {
@@ -244,11 +251,14 @@ void main() {
   testWidgets('the grid is the default layout', (tester) async {
     await pump(tester, () => Stream.value(sampleItems()));
 
-    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byType(SliverGrid), findsOneWidget);
     expect(find.byType(BookGridTile), findsNWidgets(2));
+    await expectAccessible(tester);
     await tester.tap(find.byTooltip('Show as list'));
     await tester.pump();
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(SliverGrid), findsNothing);
+    expect(find.byType(BookListItem), findsNWidgets(2));
+    await expectAccessible(tester);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('library.layout'), 'list');
   });
@@ -260,7 +270,7 @@ void main() {
       preferences: {'library.layout': 'list'},
     );
 
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(SliverGrid), findsNothing);
     expect(find.byTooltip('Show as grid'), findsOneWidget);
   });
 
@@ -353,6 +363,159 @@ void main() {
     );
   });
 
+  group('continue reading', () {
+    LibraryItem reading(String id, String title, {double? progression}) =>
+        LibraryItem(
+          book: sampleBook(id: id, title: title).copyWith(
+            readingStatus: ReadingStatus.reading,
+            lastOpenedAt: fixedTime,
+          ),
+          fileAvailable: true,
+          progression: progression,
+        );
+    final items = [
+      reading('b1', 'Middlemarch', progression: 0.34),
+      LibraryItem(
+        book: sampleBook(id: 'b2', title: 'Ulysses'),
+        fileAvailable: true,
+      ),
+    ];
+    final card = find.byType(ContinueReadingCard);
+
+    for (final layout in ['grid', 'list']) {
+      testWidgets('shows the book being read above the $layout', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          () => Stream.value(items),
+          preferences: {'library.layout': layout},
+        );
+
+        expect(card, findsOneWidget);
+        expect(
+          find.descendant(of: card, matching: find.text('Middlemarch')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('34% read')),
+          findsOneWidget,
+        );
+        // The book stays in the library too.
+        expect(find.byKey(const ValueKey('b1')), findsOneWidget);
+        // Above the first book.
+        expect(
+          tester.getBottomLeft(card).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byKey(const ValueKey('b1'))).dy,
+          ),
+        );
+        expect(
+          find.bySemanticsLabel(
+            'Continue reading, Middlemarch, A. Author, 34% read',
+          ),
+          findsOneWidget,
+        );
+        await expectAccessible(tester);
+      });
+    }
+
+    testWidgets('without progress it says Reading, with no bar', (
+      tester,
+    ) async {
+      await pump(tester, () => Stream.value([reading('b1', 'Middlemarch')]));
+
+      expect(
+        find.descendant(of: card, matching: find.text('Reading')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('no card when no book is being read', (tester) async {
+      await pump(tester, () => Stream.value(sampleItems()));
+      expect(card, findsNothing);
+    });
+
+    testWidgets('hides while searching or filtering', (tester) async {
+      await pump(tester, () => Stream.value(items));
+      final view = ProviderScope.containerOf(
+        tester.element(find.byType(LibraryScreen)),
+      ).read(libraryViewProvider.notifier);
+
+      view.setSearch('middle');
+      await tester.pump();
+      expect(card, findsNothing);
+      expect(find.byKey(const ValueKey('b1')), findsOneWidget);
+
+      view.clearFilters();
+      await tester.pump();
+      expect(card, findsOneWidget);
+
+      view.setFormat(PublicationFormat.epub);
+      await tester.pump();
+      expect(card, findsNothing);
+    });
+
+    testWidgets('a tap opens the book', (tester) async {
+      SharedPreferences.setMockInitialValues(const {});
+      final prefs = await SharedPreferences.getInstance();
+      final router = GoRouter(
+        initialLocation: '/library',
+        routes: [
+          GoRoute(path: '/library', builder: (_, _) => const LibraryScreen()),
+          GoRoute(
+            path: '/reader/:bookId',
+            builder: (_, state) =>
+                Text('Reader for ${state.pathParameters['bookId']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryItemsProvider.overrideWith((ref) => Stream.value(items)),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.text('Reader for b1'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      useSmallPhoneWithLargeText(tester);
+      await pump(
+        tester,
+        () => Stream.value([reading('b1', longTitle, progression: 0.34)]),
+      );
+      expect(card, findsOneWidget);
+    });
+
+    testWidgets('on a tablet it keeps to the readable width', (tester) async {
+      useTablet(tester);
+      await pump(tester, () => Stream.value(items));
+      expect(
+        tester.getSize(card).width,
+        lessThanOrEqualTo(ReadableWidth.maxWidth),
+      );
+    });
+  });
+
   group('small phone, large text', () {
     final items = [
       LibraryItem(book: sampleBook(title: longTitle), fileAvailable: true),
@@ -397,5 +560,74 @@ void main() {
       await pump(tester, () => Stream.error(StateError('db')));
       expect(find.text('Try again'), findsOneWidget);
     });
+  });
+
+  group('tablet and landscape', () {
+    final items = [
+      LibraryItem(book: sampleBook(title: longTitle), fileAvailable: true),
+      LibraryItem(
+        book: sampleBook(id: 'book-2', format: PublicationFormat.pdf),
+        fileAvailable: false,
+      ),
+    ];
+
+    testWidgets('on a tablet the list keeps to the readable width', (
+      tester,
+    ) async {
+      useTablet(tester);
+      await pump(
+        tester,
+        () => Stream.value(items),
+        preferences: {'library.layout': 'list'},
+      );
+      expectReadableWidth(tester, find.byType(BookListItem));
+    });
+
+    testWidgets('on a tablet the grid shows more columns', (tester) async {
+      useTablet(tester);
+      await pump(
+        tester,
+        () => Stream.value([
+          for (var i = 0; i < 12; i++)
+            LibraryItem(book: sampleBook(id: 'b$i'), fileAvailable: true),
+        ]),
+        preferences: {'library.layout': 'grid'},
+      );
+      final tops = {
+        for (final element in find.byType(BookGridTile).evaluate())
+          tester.getTopLeft(find.byElementPredicate((e) => e == element)).dy,
+      };
+      // Eight columns: twelve books fill one row and part of a second.
+      expect(tops, hasLength(2));
+    });
+
+    testWidgets('on a tablet the empty state keeps to the readable width', (
+      tester,
+    ) async {
+      useTablet(tester);
+      await pump(tester, () => Stream.value(const []));
+      expectReadableWidth(tester, find.text('Your library is empty'));
+    });
+
+    for (final layout in ['list', 'grid']) {
+      testWidgets('in landscape the $layout fits and clears the cutout', (
+        tester,
+      ) async {
+        useLandscapePhone(tester);
+        await pump(
+          tester,
+          () => Stream.value(items),
+          preferences: {'library.layout': layout},
+        );
+        expect(tester.takeException(), isNull);
+        final tile = layout == 'list'
+            ? find.byType(BookListItem)
+            : find.byType(BookGridTile);
+        expect(
+          tester.getTopLeft(tile.first).dx,
+          greaterThanOrEqualTo(landscapeCutout),
+        );
+      });
+    }
   });
 }

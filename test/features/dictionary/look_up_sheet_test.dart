@@ -12,6 +12,7 @@ import 'package:thaal/domain/services/dictionary.dart';
 import 'package:thaal/features/dictionary/presentation/look_up_sheet.dart';
 import 'package:thaal/features/vocabulary/application/vocabulary.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/fixtures.dart';
 import '../../support/large_text.dart';
 import '../../support/memory_vocabulary.dart';
@@ -78,6 +79,23 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('meets the accessibility guidelines', (tester) async {
+    dictionary.entries['ephemeral'] = [_ephemeral];
+    await pump(
+      tester,
+      'ephemeral',
+      source: const VocabularySource(
+        bookId: 'book-1',
+        locator: LocatorEnvelope(
+          format: PublicationFormat.epub,
+          locator: {'href': 'c1'},
+        ),
+        sentence: 'Joys are ephemeral.',
+      ),
+    );
+    await expectAccessible(tester);
+  });
 
   testWidgets('a word is saved to the vocabulary with its sentence, and '
       'removed again', (tester) async {

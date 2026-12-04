@@ -58,7 +58,7 @@ class PdfTextSelectionLayer extends StatefulWidget {
 
   /// Size of a handle's dot, and of the area around it that can be dragged.
   static const handleSize = 18.0;
-  static const handleTouchSize = 44.0;
+  static const handleTouchSize = 48.0;
 
   @override
   State<PdfTextSelectionLayer> createState() => PdfTextSelectionLayerState();
